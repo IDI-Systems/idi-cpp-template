@@ -41,6 +41,7 @@ _`<P>` is the upper-case project name (`IDICMAKE_PROJECT_NAME`), e.g. `TEMPLATE_
 - `NEW_COMPONENT_NAME` - Create new component (or use `./new_component.sh <name>`).
 - `CODE_COVERAGE` (default: `OFF`) - Coverage build, see [Code Coverage](#code-coverage).
 - `IDICMAKE_SANITIZERS` (default: empty) - Sanitizer build, see [Sanitizers](#sanitizers).
+- `FETCHCONTENT_SOURCE_DIR_<NAME>` - Use a local folder for a dependency instead of its git repository, see [lib/README.md](lib/README.md#local-paths).
 
 ### Tests
 

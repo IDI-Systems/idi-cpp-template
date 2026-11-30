@@ -41,7 +41,7 @@ with `FATAL_ERROR` if none exists.
 
 Non-prefixed: `NEW_COMPONENT_NAME`, `DO_TEMPLATE_COMPONENT_TEST` (same as
 `<P>_DO_TEMPLATE_COMPONENT_TEST`), `CODE_COVERAGE` (no `option()`, but sticks once passed with `-D`),
-`IDI_SYNC_DEPENDENCIES`, `DO_FRAMEWORK_UPDATE` + `FRAMEWORK_UPDATE_*`,
+`IDI_SYNC_DEPENDENCIES`, `FETCHCONTENT_SOURCE_DIR_<NAME>` (local dependency path), `DO_FRAMEWORK_UPDATE` + `FRAMEWORK_UPDATE_*`,
 `IDICMAKE_CLANG_TOOLS_VERSION`, `IDICMAKE_DOCS_THEME` (cache), and the non-cache
 `IDICMAKE_LINT_*`, `IDICMAKE_DOCS_*`, `IDICMAKE_COVERAGE_*` variables (see functions.md).
 After options load, each is mirrored to `IDICMAKE_<OPTION>` (e.g. `IDICMAKE_BUILD_TESTS`) — use those in cmake code.

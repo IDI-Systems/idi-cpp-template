@@ -71,8 +71,14 @@ idi_add_first_party_dependency(<name> <git_url> <git_tag> [DOWNLOAD_ONLY] [DEP_O
   `IDI_SYNC_DEPENDENCIES` is true (fatal if dirty).
 - `DEP_OPTIONS "KEY VALUE"` = `set(KEY VALUE)` before the dependency's `add_subdirectory`.
 - Unless `DOWNLOAD_ONLY`, the dependency is `add_subdirectory`'d (third-party as `EXCLUDE_FROM_ALL SYSTEM`).
-  With `DOWNLOAD_ONLY`, define your own target, e.g.
-  `add_library(asio INTERFACE)` + `target_include_directories(asio SYSTEM INTERFACE ${IDICMAKE_EXTERNAL_THIRD_PARTY_LIB_DIR}/asio/asio/include)`.
+  With `DOWNLOAD_ONLY`, define your own target, e.g. `idi_get_dependency_source_dir(asio ASIO_DIR)` +
+  `add_library(asio INTERFACE)` + `target_include_directories(asio SYSTEM INTERFACE ${ASIO_DIR}/asio/include)`.
+- `-DFETCHCONTENT_SOURCE_DIR_<UPPERNAME>=<absolute path>` (since 6.6.0) uses that folder as it is: no clone, git checks,
+  update or sync, beats a clone in `lib/`, and covers dependencies of dependencies. Missing or relative path is fatal.
+
+```cmake
+idi_get_dependency_source_dir(<name> <out_var>)   # source dir of a dependency added earlier (lib/ or local path); fatal if unknown
+```
 
 ```cmake
 idi_add_subdirectory(<src_dir> <expected_target> [add_subdirectory args...])  # skip if target already exists

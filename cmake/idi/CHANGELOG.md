@@ -5,6 +5,21 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.6.0
+
+- **Dependencies:** `FETCHCONTENT_SOURCE_DIR_<NAME>` (CMake's own variable) now redirects a first-party or third-party
+  dependency to a local path, also when a dependency's dependency asks for it. The path is used as it is: no clone, git
+  checks, update or `IDI_SYNC_DEPENDENCIES`, and an existing clone in `lib/` is ignored. Before, it was half applied: with
+  no clone present configuring failed, and with one present the variable had no effect.
+- **Dependencies:** new `idi_get_dependency_source_dir(<name> <out_var>)`. Use it with `DOWNLOAD_ONLY` dependencies instead
+  of building the path from `IDICMAKE_EXTERNAL_LIB_DIR`, which a local path does not use.
+- **Tests:** `cmake -P cmake/idi/tests/local_dependencies.cmake` (run by the template's CI).
+
+### Manual steps
+
+None required. Optional: replace hand-built `lib/` paths of `DOWNLOAD_ONLY` dependencies with
+`idi_get_dependency_source_dir()`, so they follow a local path too.
+
 ## 6.5.0
 
 - **Fix, lint:** build folders configured before 6.4.0 never wrote `compile_commands.json`, so
