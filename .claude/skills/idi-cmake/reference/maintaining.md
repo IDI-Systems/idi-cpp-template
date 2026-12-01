@@ -77,6 +77,8 @@ cmake/idi/tools/lint.sh --clang-version 21 -- -DDO_TEMPLATE_COMPONENT_TEST=1 "-D
 ```
 Coverage and docs: `cmake/idi/tools/coverage.sh`, `cmake/idi/tools/docs.sh` (exe and shared configs).
 
+Dependency function: `cmake -P cmake/idi/tests/local_dependencies.cmake` (local git repos, no network).
+
 Updater test: copy an older checkout (or a derived project) somewhere as a git repo, then
 `cmake -S <copy> -B <copy>/build -DDO_FRAMEWORK_UPDATE=ON -DFRAMEWORK_UPDATE_MODE=folder -DFRAMEWORK_UPDATE_FOLDER_LOC=$PWD`,
 re-run cmake, build, ctest. For the guided flow, run `<copy>/cmake/idi/tools/update.sh --folder <newer template copy>`
@@ -110,7 +112,7 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.5.0)
+## Known issues (as of framework 6.6.0)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 

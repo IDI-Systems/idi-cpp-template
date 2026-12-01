@@ -88,6 +88,16 @@ tidy:
     - cmake/idi/tools/lint.sh --tidy-only --clang-version 21 -- $CMAKE_ARGS
   interruptible: true
 
+# Framework self-tests: local dependency paths. No network, no compiler.
+framework-tests:
+  stage: build
+  image: $CI_REGISTRY/idi/dockerfiles/cmake-cpp:gcc-14
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+  script:
+    - cmake -P cmake/idi/tests/local_dependencies.cmake
+  interruptible: true
+
 # Tests under AddressSanitizer + UndefinedBehaviorSanitizer (leaks included). Add a job with
 # -DIDICMAKE_SANITIZERS=thread for code that uses threads.
 sanitizers:

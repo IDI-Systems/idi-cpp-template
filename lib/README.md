@@ -35,6 +35,21 @@ The value of `<name>` should be the same as the underlying CMake `project()` nam
 `DEP_OPTIONS` are a series of strings to set options for the dependency, they are the same as calling `set(name value)` before `add_subdirectory()` is called. They are dependent on the options specified by the underlying dependency, and are written as `"OPTION_NAME OPTION_VALUE"`, such as `"SPDLOG_NO_EXCEPTIONS OFF"` would set `spdlog` to not use exceptions.
 
 
+### Local Paths
+
+A dependency can be taken from a local folder instead of its git repository, for example to change a library and the project that uses it together:
+
+```
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_IDI=/absolute/path/to/libidi
+```
+
+The variable is CMake's own `FETCHCONTENT_SOURCE_DIR_<NAME>`, with `<name>` in upper case. The folder is used as it is: nothing is cloned, checked, updated or synced, and a clone already in `lib/` is ignored. It also applies when another dependency asks for the same name. The path must be absolute and exist.
+
+`idi_get_dependency_source_dir(<name> <out_var>)` gives the source folder of a dependency added earlier, wherever it came from. Use it for `DOWNLOAD_ONLY` dependencies rather than building the path by hand.
+
+Projects that use the same local folder at the same time share the headers the framework generates in its source tree, so build them one after the other with the same options.
+
+
 ### CMake Variables
 
 `IDICMAKE_EXTERNAL_LIB_DIR` points to the first-party library folder
@@ -55,8 +70,9 @@ idi_add_first_party_dependency(idi https://gitlab.idi-systems.com/idi/libidi.git
 
 # Add third party dependency and specify a custom CMake target for a project that doesn't use CMake
 idi_add_third_party_dependency(asio https://github.com/chriskohlhoff/asio.git asio-1-29-0 DOWNLOAD_ONLY)
+idi_get_dependency_source_dir(asio ASIO_DIR)
 add_library(asio INTERFACE)
-target_include_directories(asio SYSTEM INTERFACE ${IDICMAKE_EXTERNAL_THIRD_PARTY_LIB_DIR}/asio/asio/include)
+target_include_directories(asio SYSTEM INTERFACE ${ASIO_DIR}/asio/include)
 ```
 
 # Git Submodules

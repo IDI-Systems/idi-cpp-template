@@ -117,6 +117,36 @@ function(idi_commit_starts_with ACTUAL_SHA1 CHECK_SHA1)
     return(PROPAGATE IDI_REPO_SHA1_SAME)
 endfunction()
 
+# Resolves the local path a dependency is redirected to with CMake's own FETCHCONTENT_SOURCE_DIR_<UPPERNAME>
+# variable into OUT_VAR, empty if it is not redirected. FetchContent itself leaves an empty cache entry of that name
+# behind for every dependency it populates, so empty means unset.
+function(__idi_local_dependency_path IDI_DEP_NAME OUT_VAR)
+    string(TOUPPER "${IDI_DEP_NAME}" __name_upper)
+    set(__var "FETCHCONTENT_SOURCE_DIR_${__name_upper}")
+    set(__path "${${__var}}")
+    if(NOT __path STREQUAL "")
+        if(NOT IS_ABSOLUTE "${__path}")
+            message(FATAL_ERROR "${__var} must be an absolute path, got '${__path}'.")
+        endif()
+        if(NOT IS_DIRECTORY "${__path}")
+            message(FATAL_ERROR "${__var} is set to '${__path}', which is not a directory.")
+        endif()
+        cmake_path(NORMAL_PATH __path)
+    endif()
+    set(${OUT_VAR} "${__path}" PARENT_SCOPE)
+endfunction()
+
+# Source directory of a dependency added earlier with idi_add_first_party_dependency() or
+# idi_add_third_party_dependency(), wherever it came from (lib/, or a local path).
+function(idi_get_dependency_source_dir IDI_DEP_NAME OUT_VAR)
+    string(TOLOWER "${IDI_DEP_NAME}" __name_lower)
+    get_property(__dir GLOBAL PROPERTY "IDICMAKE_DEP_SOURCE_DIR_${__name_lower}")
+    if(NOT __dir)
+        message(FATAL_ERROR "idi_get_dependency_source_dir: no dependency named '${IDI_DEP_NAME}' has been added.")
+    endif()
+    set(${OUT_VAR} "${__dir}" PARENT_SCOPE)
+endfunction()
+
 function(__idi_add_dependency IDI_DEP_NAME IDI_DEP_URL IDI_DEP_TAG IDI_DEP_THIRD_PARTY IDI_DEP_CALLED_FROM)
     set(options DOWNLOAD_ONLY)
     set(multiValueArgs DEP_OPTIONS)
@@ -143,7 +173,14 @@ function(__idi_add_dependency IDI_DEP_NAME IDI_DEP_URL IDI_DEP_TAG IDI_DEP_THIRD
 
     set(IDI_DO_POPULATE false)
 
-    if(IDI_DEP_THIRD_PARTY)
+    __idi_local_dependency_path(${IDI_DEP_NAME} IDI_DEP_LOCAL_PATH)
+
+    if(NOT IDI_DEP_LOCAL_PATH STREQUAL "")
+        # Redirected to a local path: use it as it is. No git checks, fetch, update or sync.
+        set(IDI_DEP_SOURCE_DIR "${IDI_DEP_LOCAL_PATH}")
+        set(IDI_DEP_BINARY_DIR "${CMAKE_BINARY_DIR}/_deps/${IDI_DEP_NAME_LOWER}")
+        message(STATUS "Dependency '${IDI_DEP_NAME}' uses the local path ${IDI_DEP_LOCAL_PATH}, not ${IDI_DEP_URL} at ref ${IDI_DEP_TAG}")
+    elseif(IDI_DEP_THIRD_PARTY)
         set(IDI_DEP_SOURCE_DIR "${IDICMAKE_EXTERNAL_THIRD_PARTY_LIB_DIR}/${IDI_DEP_NAME}")
         set(IDI_DEP_BINARY_DIR "${CMAKE_BINARY_DIR}/_deps/${IDI_DEP_NAME_LOWER}")
         if(EXISTS ${IDI_DEP_SOURCE_DIR} AND EXISTS "${IDI_DEP_SOURCE_DIR}/.git")
@@ -230,6 +267,8 @@ function(__idi_add_dependency IDI_DEP_NAME IDI_DEP_URL IDI_DEP_TAG IDI_DEP_THIRD
             set(IDI_DO_POPULATE true)
         endif()
     endif()
+
+    set_property(GLOBAL PROPERTY "IDICMAKE_DEP_SOURCE_DIR_${IDI_DEP_NAME_LOWER}" "${IDI_DEP_SOURCE_DIR}")
 
     if(${IDI_DO_POPULATE})
         message(STATUS "Populating dependency '${IDI_DEP_NAME}' from ${IDI_DEP_URL} at ref ${IDI_DEP_TAG}")
