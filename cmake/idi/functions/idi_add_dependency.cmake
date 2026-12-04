@@ -14,7 +14,16 @@
 #
 # MIT License
 
-set(IDICMAKE_DEP_NAME_LIST "" CACHE INTERNAL "")
+# Lower-case names of the dependencies added in this configure run. A plain CMake consumer that adds two IDI projects
+# side by side loads this file once per project, so only the first load of a run clears the list (global properties
+# start empty in every run, the cache does not). Clearing it again made the second project add its own copy of a
+# dependency the first one had already added.
+get_property(__idi_dep_list_cleared GLOBAL PROPERTY IDICMAKE_DEP_NAME_LIST_CLEARED)
+if(NOT __idi_dep_list_cleared)
+    set(IDICMAKE_DEP_NAME_LIST "" CACHE INTERNAL "")
+    set_property(GLOBAL PROPERTY IDICMAKE_DEP_NAME_LIST_CLEARED true)
+endif()
+unset(__idi_dep_list_cleared)
 
 # splits a package option
 function(cpm_parse_option OPTION)
@@ -225,11 +234,18 @@ function(__idi_add_dependency IDI_DEP_NAME IDI_DEP_URL IDI_DEP_TAG IDI_DEP_THIRD
     set(__IDICMAKE_DEP_NAME_LIST "${IDICMAKE_DEP_NAME_LIST}")
 
     list(FIND __IDICMAKE_DEP_NAME_LIST ${IDI_DEP_NAME_LOWER} IDI_DEP_FOUND)
+    # Also set by an older framework copy of a sibling project, which clears the list when it loads.
+    get_property(IDI_DEP_ADDED_FROM GLOBAL PROPERTY "IDICMAKE_DEP_SOURCE_DIR_${IDI_DEP_NAME_LOWER}")
 
     message(TRACE "Dependency list before check: ${IDI_DEP_CALLED_FROM}:${IDI_DEP_NAME_LOWER}: ${__IDICMAKE_DEP_NAME_LIST}")
 
-    if(NOT IDI_DEP_FOUND EQUAL -1)
-        message(STATUS "${IDI_DEP_NAME} already added, skipping.")
+    # The first project to add a name wins for the whole build; later ones use its targets.
+    if(NOT IDI_DEP_FOUND EQUAL -1 OR IDI_DEP_ADDED_FROM)
+        if(IDI_DEP_ADDED_FROM)
+            message(STATUS "${IDI_DEP_NAME} already added (from ${IDI_DEP_ADDED_FROM}), skipping.")
+        else()
+            message(STATUS "${IDI_DEP_NAME} already added, skipping.")
+        endif()
         return()
     endif()
 

@@ -5,6 +5,20 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.8.1
+
+- **Fix, dependencies:** a plain CMake consumer that adds two IDI projects side by side (`add_subdirectory(a)`,
+  `add_subdirectory(b)`) failed to configure at the second project's Catch2: `lib/third-party/Catch2` did not exist, or,
+  when configuring again, the binary directory `_deps/catch2` was already used. Each project loads its own copy of the
+  framework there, and every load cleared the build-wide list of added dependencies (`IDICMAKE_DEP_NAME_LIST`), so the
+  second project added its own copy of every dependency the first had added. The list is now cleared once per configure
+  run, and a dependency added by the first project is used by the second, as it already was under an IDI consumer.
+- **Tests:** `cmake/idi/tests/local_dependencies.cmake` covers two projects side by side, configured twice.
+
+### Manual steps
+
+None in the project. A plain consumer of several IDI projects needs every one of them on 6.8.1 or later, except the
+first one it adds (6.6.0 or later is enough there): an older copy loaded after a newer one still clears the list.
 ## 6.8.0
 
 - **Help:** `cmake/idi/tools/help.sh` / `help.bat` (or `cmake -P cmake/idi/tools/help.cmake`) lists every user-facing

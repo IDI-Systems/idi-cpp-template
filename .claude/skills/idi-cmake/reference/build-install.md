@@ -148,8 +148,9 @@ idi_add_first_party_dependency(mylib https://gitlab.example.com/group/mylib.git 
 add_subdirectory(path/to/mylib)
 ```
 As a subproject: tests and demos default off, output dirs are not overridden,
-dependencies are fetched into the top-level project's `lib/`, and a second include
-is skipped via `if(NOT TARGET <proj>)`.
+dependencies are fetched into the top-level project's `lib/` (under a plain CMake consumer, into the
+subproject's own `lib/`), and a second include is skipped via `if(NOT TARGET <proj>)`. A plain consumer
+can add several IDI projects side by side: a dependency both add (Catch2 at least) comes from the first.
 
 Link targets: `<proj>` (the static or shared library), `<proj>_public` (shared:
 only public headers — preferred for consumers), or individual `<proj>_<component>`

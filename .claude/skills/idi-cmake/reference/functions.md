@@ -65,7 +65,9 @@ idi_add_first_party_dependency(<name> <git_url> <git_tag> [DOWNLOAD_ONLY] [DEP_O
   or `${IDICMAKE_EXTERNAL_LIB_DIR}/<name>` (`lib/first-party`); build dir `_deps/<name>`.
   As a subproject of another IDI project, deps go in the **top-level** project's `lib/`.
 - `<name>` should match the dependency's `project()` name; names are
-  de-duplicated case-insensitively across the whole build (cache list `IDICMAKE_DEP_NAME_LIST`).
+  de-duplicated case-insensitively across the whole build (cache list `IDICMAKE_DEP_NAME_LIST`, cleared once per
+  configure run). The first project to add a name wins and later ones use its targets, including sibling IDI projects
+  under a plain CMake consumer (each with its own `lib/`). Every such sibling after the first needs ≥ 6.8.1.
 - Existing checkouts are inspected (tag/SHA/branch/dirty/behind), with git pointed at the clone's own `.git`:
   third-party is synced on mismatch; first-party only **warns** unless `IDI_SYNC_DEPENDENCIES` is true
   (a cache BOOL, default OFF; once set ON it stays on, so turn it off again). A branch the configuration names, checked out,

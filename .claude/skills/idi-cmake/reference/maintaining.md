@@ -121,6 +121,8 @@ dependencies):
    Use a static or shared platform config in the copy.
 2. Build two consumers of it:
    - a plain CMake project: `add_subdirectory(<copy> mylib)` and link `template_project`;
+   - a plain CMake project that adds two copies side by side, with different `IDICMAKE_PROJECT_NAME`s (both
+     add Catch2, so the second must use the first's);
    - a second copy with a different `IDICMAKE_PROJECT_NAME`, whose `lib/libraries.cmake` has
      `idi_add_first_party_dependency(template_project <copy path> <tag>)`.
 3. Both must configure and build without warnings from the child. In the IDI consumer, the child's dependencies
@@ -165,15 +167,10 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.8.0)
+## Known issues (as of framework 6.8.1)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 
 - The `.bat` wrappers in `cmake/idi/tools/` (except `help.bat`, run on Windows 11 with MSVC in 6.8.0) and
   `new_component.bat` have not been run on Windows yet (written to mirror the `.sh` versions, which are tested
   on Linux).
-- A plain CMake consumer that adds **two** IDI projects side by side (`add_subdirectory(a)` +
-  `add_subdirectory(b)`) fails to configure at the second project's Catch2: the dependency name is de-duplicated
-  build-wide, but the second project still calls `add_subdirectory` for it (6.6.0: its `lib/third-party/Catch2` was
-  never cloned; with the 6.7.0 sync code: `_deps/catch2` is already used). One IDI project under a plain consumer,
-  and any nesting under an IDI consumer, work.

@@ -140,6 +140,33 @@ expect(options pass BODY "idi_add_first_party_dependency(opt \"${WORK}/remote/de
     ARGS "-DFETCHCONTENT_SOURCE_DIR_OPT=${WORK}/opt-dep" MATCH "ADDED opt value")
 expect(transitive pass BODY "idi_add_first_party_dependency(outer \"${WORK}/remote/outer\" master)" ARGS "${LOCAL}"
     MATCH "ADDED remote-outer" "ADDED local-dep" NOT_MATCH "ADDED remote-dep")
+
+# Two projects side by side, each with its own lib/ and loading its own copy of the functions, as under a plain CMake
+# consumer of two IDI projects: the first adds the dependency, the second uses it instead of adding its own copy.
+foreach(sibling a b)
+    file(WRITE "${WORK}/siblings/${sibling}/CMakeLists.txt"
+        "set(IDICMAKE_EXTERNAL_LIB_DIR \"\${CMAKE_CURRENT_SOURCE_DIR}/lib/first-party\")
+set(IDICMAKE_EXTERNAL_THIRD_PARTY_LIB_DIR \"\${CMAKE_CURRENT_SOURCE_DIR}/lib/third-party\")
+include(\"${FUNCTIONS}\")
+${ADD3}
+idi_get_dependency_source_dir(Dep where)
+message(STATUS \"WHERE-${sibling} <\${where}>\")
+")
+endforeach()
+expect(siblings pass BODY "add_subdirectory(a)\nadd_subdirectory(b)"
+    MATCH "ADDED remote-dep" "Dep already added" "WHERE-b <.*/siblings/a/lib/third-party/Dep>"
+    NOT_MATCH "ADDED remote-dep.*ADDED remote-dep" "/siblings/b/lib")
+# Again in the same build folder: the cached name list must not make both skip it.
+execute_process(COMMAND "${CMAKE_COMMAND}" "${WORK}/siblings/build"
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output)
+string(REGEX MATCHALL "ADDED remote-dep" added "${output}")
+list(LENGTH added added)
+if(NOT result EQUAL 0 OR NOT added EQUAL 1)
+    message("${output}")
+    message(SEND_ERROR "FAIL siblings-again: result ${result}, added ${added} times (expected once)")
+else()
+    message(STATUS "ok   siblings-again")
+endif()
 expect(missing-path fail BODY "${ADD}" ARGS "-DFETCHCONTENT_SOURCE_DIR_DEP=${WORK}/nowhere" MATCH "which is not a directory")
 expect(relative-path fail BODY "${ADD}" ARGS "-DFETCHCONTENT_SOURCE_DIR_DEP:STRING=some/where" MATCH "must be an absolute path")
 expect(empty-path pass BODY "${ADD}" ARGS "-DFETCHCONTENT_SOURCE_DIR_DEP=" MATCH "ADDED remote-dep")
