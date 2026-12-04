@@ -66,9 +66,18 @@ idi_add_first_party_dependency(<name> <git_url> <git_tag> [DOWNLOAD_ONLY] [DEP_O
   As a subproject of another IDI project, deps go in the **top-level** project's `lib/`.
 - `<name>` should match the dependency's `project()` name; names are
   de-duplicated case-insensitively across the whole build (cache list `IDICMAKE_DEP_NAME_LIST`).
-- Existing checkouts are inspected (tag/SHA/branch/dirty/behind):
-  third-party is re-fetched on mismatch; first-party only **warns** unless
-  `IDI_SYNC_DEPENDENCIES` is true (fatal if dirty).
+- Existing checkouts are inspected (tag/SHA/branch/dirty/behind), with git pointed at the clone's own `.git`:
+  third-party is synced on mismatch; first-party only **warns** unless `IDI_SYNC_DEPENDENCIES` is true
+  (a cache entry once passed with `-D`, so turn it off again). A branch the configuration names, checked out,
+  clean and behind its upstream, is fast-forwarded either way.
+- Sync (since 6.7.0) works on the existing clone with git: fetch from the configured URL (origin is re-pointed
+  if it differs), check out the tag/SHA detached, or the branch fast-forward only, then submodules. It never
+  deletes the folder; it is fatal on uncommitted/untracked files, on commits only a detached HEAD holds, and on
+  a local branch that cannot fast-forward.
+- Missing clone or folder without `.git` → FetchContent clones; its records for that dependency in the build
+  folder (`_deps/<name>-subbuild`, `-stamp`, `CMakeFiles/fc-stamp/<name>`) are deleted first, so a deleted `lib/`
+  re-clones. A `.git` git cannot read: third-party (or first-party with sync) is deleted and re-cloned; otherwise
+  first-party warns and is used as it is.
 - `DEP_OPTIONS "KEY VALUE"` = `set(KEY VALUE)` before the dependency's `add_subdirectory`.
 - Unless `DOWNLOAD_ONLY`, the dependency is `add_subdirectory`'d (third-party as `EXCLUDE_FROM_ALL SYSTEM`).
   With `DOWNLOAD_ONLY`, define your own target, e.g. `idi_get_dependency_source_dir(asio ASIO_DIR)` +
@@ -227,4 +236,5 @@ Called by template-owned files; don't call them from project code:
 (base component only; its `<proj>_GetBuildInfo` target declares `__build_info.out.h` as a BYPRODUCT).
 
 Other internal helpers: `idi_component_setup` (body of `idi_component`),
-`idi_get_repo_information` and `idi_commit_starts_with` (dependency checkout checks).
+`idi_get_repo_information` (sets `IDI_REPO_IS_VALID`/`IDI_REPO_ERROR` and the `IDI_REPO_*` checkout state) and
+`idi_commit_starts_with` (dependency checkout checks).

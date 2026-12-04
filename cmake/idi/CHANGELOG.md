@@ -5,6 +5,34 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.7.0
+
+- **Fix, dependencies:** deleting `lib/` (or a clone in it) and configuring an existing build folder failed with
+  `Failed to get the hash for HEAD: fatal: not a git repository: '.git'` (CMake 3.30+ policy `CMP0168` NEW: "does not
+  contain a CMakeLists.txt file"). FetchContent records the clone in the build folder, not in `lib/`, so it skipped the
+  clone and ran its update step in an empty folder; deleting `_deps/<name>-subbuild` was the workaround. The framework
+  now deletes those records whenever it has to clone.
+- **Fix, dependencies:** `IDI_SYNC_DEPENDENCIES` no longer deletes the clone. FetchContent re-cloned it whenever the
+  build folder had not cloned it itself (a new build folder, or the configured ref changed), so local branches, unpushed
+  commits and stashes were lost. An existing clone is now synced with git: fetch, then check out the tag or commit, or
+  fast-forward the branch. Sync stops instead when it would lose work: uncommitted or untracked files (as before),
+  commits only a detached HEAD holds, or a local branch that cannot fast-forward. Third-party dependencies that do not
+  match the configuration use the same sync, so local changes in one now stop configuring instead of being replaced.
+- **Fix, dependencies:** git commands on a clone in `lib/` named its `.git` explicitly only in FetchContent. When the
+  clone's `.git` was broken, git found the *project's* repository instead, and the checks reported (and fetched) that.
+  Now a clone git cannot read gives its own warning: first-party is used as it is (configure once with
+  `-DIDI_SYNC_DEPENDENCIES=ON` to delete and clone it again), third-party is cloned again.
+- **Dependencies:** the "not on the same commit" warning says how to sync, and that `IDI_SYNC_DEPENDENCIES` stays in
+  the cache. A branch that is behind its upstream is only fast-forwarded by itself when it is the branch the
+  configuration names (before, any checked-out branch triggered a re-populate to the configured ref).
+- **Tests:** `cmake/idi/tests/local_dependencies.cmake` covers these cases; it now runs inside a git repository, as
+  projects do.
+
+### Manual steps
+
+None required. If a build folder failed with the error above, configure it again after updating; no need to delete
+`_deps`.
+
 ## 6.6.0
 
 - **Dependencies:** `FETCHCONTENT_SOURCE_DIR_<NAME>` (CMake's own variable) now redirects a first-party or third-party

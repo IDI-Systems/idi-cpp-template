@@ -15,6 +15,38 @@ Changes anywhere else (platform files, hooks, `components.cmake`, `src/main`, CI
 README) reach **new** projects only; existing projects must be told to apply them
 by hand.
 
+## Always usable as a subproject
+
+**Hard requirement:** the template, and every project made from it, must keep working when another CMake
+project pulls it in with `add_subdirectory()`. That includes adding it directly, adding it through
+`idi_add_first_party_dependency`, adding it with `FETCHCONTENT_SOURCE_DIR_<NAME>` set, and adding it from a
+plain CMake consumer or another IDI project, nested any number of levels. Check every framework change
+against the rules below, and design new features for this case from the start.
+
+- **Paths.** The project's own files come from `CMAKE_CURRENT_SOURCE_DIR` / `CMAKE_CURRENT_LIST_DIR` /
+  `PROJECT_*`. `CMAKE_SOURCE_DIR` and `CMAKE_BINARY_DIR` belong to the *consumer*. Use those only on purpose,
+  e.g. for the shared `lib/` of IDI consumers, or for `_deps` and FetchContent's records.
+  `IDICMAKE_IS_SUBDIRECTORY` says which case applies.
+- **Names are global to the whole build.** This covers targets, cache entries, global properties, functions
+  and macros:
+  - Prefix targets with the project name (`<proj>_...`).
+  - Create build-wide targets (`format`, `tidy`, `docs`, `ccov-all`, a help target, ...) in top-level builds
+    only, and skip each one if its name is taken.
+  - Cache options are `<P>_`-prefixed per project. Shared `IDICMAKE_*` / `IDI_*` ones are never `FORCE`d, so
+    the consumer's value wins.
+- **One framework copy per build.** In an IDI consumer, `IDICMAKE_TEMPLATE_LOADED` stops nested IDI projects
+  from loading their own `cmake/idi`: they run on the *top-level* project's framework. So the framework must
+  accept child projects written for older framework versions (their root `CMakeLists.txt`, `src/base`,
+  platform files and hooks). Changing what those files must contain needs a MAJOR bump. A plain CMake
+  consumer loads the child's own copy.
+- **Top-level only.** Tests, demos and docs default off as a subproject. Output folders, sanitizers,
+  `compile_commands.json`, lint/coverage/docs targets and anything that prints long output stay top-level
+  only. Never fail a consumer's configure over something only the child's developers care about.
+- **Leave the consumer alone.** Set flags, definitions and include paths on the framework's own targets,
+  never directory-wide or through `CMAKE_*` cache entries.
+
+How to test it: see "Testing a change".
+
 ## Version numbers
 
 `cmake/idi/version.cmake` — framework semver:
@@ -79,6 +111,18 @@ Coverage and docs: `cmake/idi/tools/coverage.sh`, `cmake/idi/tools/docs.sh` (exe
 
 Dependency function: `cmake -P cmake/idi/tests/local_dependencies.cmake` (local git repos, no network).
 
+Subproject test (no CI job yet, so run it by hand for anything touching configure, targets, options or
+dependencies):
+1. Copy the working tree as a git repository, with no root `build*` folders, `lib/*-party/*` or `.git`. Exclude
+   `/build*` anchored at the root, since an unanchored `build*` also drops `cmake/idi/scripts/build-info.cmake`.
+   Use a static or shared platform config in the copy.
+2. Build two consumers of it:
+   - a plain CMake project: `add_subdirectory(<copy> mylib)` and link `template_project`;
+   - a second copy with a different `IDICMAKE_PROJECT_NAME`, whose `lib/libraries.cmake` has
+     `idi_add_first_party_dependency(template_project <copy path> <tag>)`.
+3. Both must configure and build without warnings from the child. In the IDI consumer, the child's dependencies
+   must land in the consumer's `lib/`.
+
 Updater test: copy an older checkout (or a derived project) somewhere as a git repo, then
 `cmake -S <copy> -B <copy>/build -DDO_FRAMEWORK_UPDATE=ON -DFRAMEWORK_UPDATE_MODE=folder -DFRAMEWORK_UPDATE_FOLDER_LOC=$PWD`,
 re-run cmake, build, ctest. For the guided flow, run `<copy>/cmake/idi/tools/update.sh --folder <newer template copy>`
@@ -112,7 +156,7 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.6.0)
+## Known issues (as of framework 6.7.0)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 
