@@ -19,6 +19,8 @@ if(NOT IDICMAKE_DID_UPDATE AND NOT IDICMAKE_TEMPLATE_LOADED)
     # The src and src/base CMakeLists.txt versions are checked in idi_src()
     # and idi_component(base), since those files have not been read yet.
 
+    # First: the settings list, and idi_declare_setting() used by the files below.
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_settings.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_add_dependency.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_add_sources.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_add_subdirectory.cmake)

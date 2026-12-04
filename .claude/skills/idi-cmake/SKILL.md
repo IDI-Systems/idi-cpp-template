@@ -52,7 +52,7 @@ or component instead.
 | `src/CMakeLists.txt` | `src/components.cmake`, `src/main/**`, every other `src/<component>/` |
 | `lib/.gitignore` | `lib/libraries.cmake`, `demo/**`, `cmake-hooks/**` |
 | `.claude/skills/idi-cmake/**` (this skill) | CI files, `README.md`, dotfiles, `CLAUDE.md` |
-| `cmake/idi/tools/*` (lint/coverage/docs/update scripts), `cmake/idi/CHANGELOG.md` | `new_component.{sh,bat}`, `docs/` |
+| `cmake/idi/tools/*` (help/lint/coverage/docs/update scripts), `cmake/idi/CHANGELOG.md` | `new_component.{sh,bat}`, `docs/` |
 
 **`src/base/` is not for project code.** Never add new sources or headers there, not even
 small shared ones (logging config, common types): the updater deletes the whole folder and
@@ -150,6 +150,11 @@ wrong place: move them into a project component or hook *before* updating. Low-l
 after updating, run cmake again. Projects on ≤ 6.3.2 must use the cmake form once (with a local
 folder or archive). Per-release manual steps: `cmake/idi/CHANGELOG.md`.
 
+**List the settings** — `cmake/idi/tools/help.sh [--build-dir build] [word...]` (or `help.bat`, or the
+`idi-help` target of a top-level build) prints every setting and action by group with defaults, and the
+current values with `--build-dir`. The list is `cmake/idi/settings.cmake`; see "Settings list and help" in
+`reference/build-install.md`.
+
 **Start a new project from the template** — see "New project checklist" in
 `reference/build-install.md`.
 
@@ -157,5 +162,5 @@ folder or archive). Per-release manual steps: `cmake/idi/CHANGELOG.md`.
 
 - `reference/functions.md` — every public `idi_*` function and macro: signature, keywords, behavior; coverage, lint and docs targets and variables.
 - `reference/layout.md` — component anatomy, base component, `src/main`, hook order and scoping, scaffolding placeholders.
-- `reference/build-install.md` — options and variables, build types, generated headers (export/version/build info/umbrella), install layout, consuming from another project, CI, new-project checklist.
+- `reference/build-install.md` — options and variables, the settings list and help, build types, generated headers (export/version/build info/umbrella), install layout, consuming from another project, CI, new-project checklist.
 - `reference/maintaining.md` — changing the framework itself: versioning rules, updater, keeping this skill in sync, known issues.

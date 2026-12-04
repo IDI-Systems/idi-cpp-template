@@ -62,8 +62,8 @@ if(NOT DEFINED IDICMAKE_LINT_TIDY_GATE_CHECKS)
         misc-unused-using-decls
     )
 endif()
-option(IDICMAKE_LINT_DEMOS "Also lint the demo/ folder (format and tidy targets, lint scripts)" OFF)
-set(IDICMAKE_CLANG_TOOLS_VERSION "" CACHE STRING "LLVM major version of clang-format/clang-tidy to use for lint targets (empty = newest found)")
+idi_declare_setting(IDICMAKE_LINT_DEMOS)
+idi_declare_setting(IDICMAKE_CLANG_TOOLS_VERSION)
 
 # Top-level builds export compile_commands.json so clang-tidy (and editors) can use it.
 # Visual Studio generators ignore this; use Ninja for clang-tidy on Windows.

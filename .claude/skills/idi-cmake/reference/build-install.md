@@ -39,12 +39,56 @@ with `FATAL_ERROR` if none exists.
 | `<P>_CI_GIT_BRANCH_NAME` | "" | override branch name (CI detached HEAD) |
 | `<P>_DO_TEMPLATE_COMPONENT_TEST` | 0 | scaffold and build a throwaway `src/unit_test_component` (template CI) |
 
-Non-prefixed: `NEW_COMPONENT_NAME`, `DO_TEMPLATE_COMPONENT_TEST` (same as
-`<P>_DO_TEMPLATE_COMPONENT_TEST`), `CODE_COVERAGE` (no `option()`, but sticks once passed with `-D`),
-`IDI_SYNC_DEPENDENCIES`, `FETCHCONTENT_SOURCE_DIR_<NAME>` (local dependency path), `DO_FRAMEWORK_UPDATE` + `FRAMEWORK_UPDATE_*`,
-`IDICMAKE_CLANG_TOOLS_VERSION`, `IDICMAKE_DOCS_THEME` (cache), and the non-cache
-`IDICMAKE_LINT_*`, `IDICMAKE_DOCS_*`, `IDICMAKE_COVERAGE_*` variables (see functions.md).
-After options load, each is mirrored to `IDICMAKE_<OPTION>` (e.g. `IDICMAKE_BUILD_TESTS`) — use those in cmake code.
+Declared from the settings list (below) with `idi_declare_setting()`, never `FORCE`d: a value passed
+with `-D` or set as a normal variable by a consumer before `add_subdirectory` wins. After options load,
+each is mirrored to `IDICMAKE_<OPTION>` (`IDICMAKE_BUILD_TESTS`, `IDICMAKE_BUILD_DEMOS`, `IDICMAKE_BUILD_DOCS`,
+`IDICMAKE_USE_GIT_VERSIONING`, `IDICMAKE_USE_BUILD_TIMESTAMPS`, `IDICMAKE_DO_TEMPLATE_COMPONENT_TEST`,
+`IDICMAKE_CI_GIT_BRANCH_NAME`, `IDICMAKE_FORCE_PIC`, `IDICMAKE_GENERATE_UMBRELLA_HEADER`) — use those in cmake code.
+`IDICMAKE_IS_DYNAMIC` is the old name of `IDICMAKE_IS_SHARED`. Also set by the framework, for hooks:
+`IDICMAKE_IS_SUBDIRECTORY` (added with `add_subdirectory()` by another project), `IDICMAKE_PREFIX` (`<P>`),
+`IDICMAKE_CORE`, `IDICMAKE_EXTERNAL_LIB_DIR` / `IDICMAKE_EXTERNAL_THIRD_PARTY_LIB_DIR`.
+
+## Settings list and help (since 6.8.0)
+
+`cmake/idi/settings.cmake` lists every user-facing setting, action, build target and tool script, with a
+group, a kind and a description. It only records data (`idi_setting()`, `idi_help_entry()`,
+`idi_setting_internal()`); the framework takes the type, docstring and default of its cache entries from it.
+
+```sh
+cmake/idi/tools/help.sh                      # or help.bat, or: cmake -P cmake/idi/tools/help.cmake
+cmake/idi/tools/help.sh --build-dir build    # adds the values in build/CMakeCache.txt, per IDI project
+cmake/idi/tools/help.sh sync lint            # names containing a word, or a whole group
+cmake --build build --target idi-help        # same with that build's values (top-level builds only)
+```
+Groups: `build`, `project`, `dependencies`, `lint`, `coverage`, `docs`, `sanitizers`, `update`, `scaffolding`,
+`readonly`. Kinds: `cache` (kept in `CMakeCache.txt`), `project` (`<P>_` cache entry per IDI project),
+`variable` (set in a platform file or hook, or `-D`), `action` (one-shot `-D`, cleared after use), `env`,
+`read-only`. With `--build-dir`, `<P>_` values are listed for every IDI project in that build (found by
+`<P>_USE_GIT_VERSIONING` + `<P>_GENERATE_UMBRELLA_HEADER` in the cache), nested ones and ones on older
+framework versions included. The `idi-help` target exists only in top-level builds and only if no other
+project made one first; nothing is printed while configuring except one hint line at top level.
+
+Settings outside the `<P>_` table:
+- Build: `IDICMAKE_PLATFORM_CONFIG` (above); `IDICMAKE_PROJECT_VERSION_MAJOR`, `IDICMAKE_PROJECT_VERSION_MINOR`,
+  `IDICMAKE_PROJECT_VERSION_PATCH` in the root `version.cmake`; `IDICMAKE_GNU_PRIVATE_COMPILE_OPTIONS`,
+  `IDICMAKE_MSVC_PRIVATE_COMPILE_OPTIONS`, `IDICMAKE_MSVC_PRIVATE_COMPILE_DEFINITIONS`,
+  `IDICMAKE_PRIVATE_COMPILE_FEATURES` in `platform-compile-options.cmake`.
+- Dependencies: `IDI_SYNC_DEPENDENCIES` (cache BOOL, default OFF, declared since 6.8.0; it stays in the cache
+  once on, so turn it off again), `FETCHCONTENT_SOURCE_DIR_<NAME>` (local dependency path).
+- Lint: `IDICMAKE_CLANG_TOOLS_VERSION`, `IDICMAKE_LINT_DEMOS` (cache); `IDICMAKE_LINT_DIRS`, `IDICMAKE_LINT_EXCLUDES`,
+  `IDICMAKE_LINT_EXTENSIONS`, `IDICMAKE_LINT_TIDY_GATE_CHECKS` (hook variables); the tools found are cached as
+  `IDICMAKE_CLANG_FORMAT_EXE`, `IDICMAKE_CLANG_TIDY_EXE`, `IDICMAKE_RUN_CLANG_TIDY`; the pre-commit hook reads
+  the environment variable `IDI_LINT_BUILD_DIR` (default `build`).
+- Coverage: `CODE_COVERAGE` (plain variable on purpose, not an `option()`; sticks once passed with `-D`),
+  `IDICMAKE_COVERAGE_FAIL_UNDER`, `IDICMAKE_COVERAGE_CTEST_ARGS`; Clang's `llvm-cov` is cached as `IDICMAKE_LLVM_COV_PATH`.
+- Docs: `IDICMAKE_DOCS_THEME` (cache), `IDICMAKE_DOCS_OUTPUT_DIR`, `IDICMAKE_DOCS_BRIEF`, `IDICMAKE_DOCS_INPUTS`, `DOXYGEN_<KEY>`.
+- Sanitizers: `IDICMAKE_SANITIZERS` (cache).
+- Update (actions): `DO_FRAMEWORK_UPDATE`, `FRAMEWORK_UPDATE_MODE`, `FRAMEWORK_UPDATE_URL`, `FRAMEWORK_UPDATE_FILE_LOC`,
+  `FRAMEWORK_UPDATE_FOLDER_LOC`, `FRAMEWORK_UPDATE_FORCE`; `update.sh` reads the environment variable
+  `IDI_TEMPLATE_UPDATE_URL`.
+- Scaffolding: `NEW_COMPONENT_NAME` (action), `DO_TEMPLATE_COMPONENT_TEST` (same as `<P>_DO_TEMPLATE_COMPONENT_TEST`).
+
+Details of the lint, coverage and docs variables: `functions.md`.
 
 ## Generated headers (base component)
 
@@ -134,8 +178,9 @@ fails the pipeline), `tidy` (`lint.sh --tidy-only`, `allow_failure`), `coverage`
 
 ## Tool scripts
 
-`cmake/idi/tools/` (template-owned, updated): `lint`, `coverage`, `docs`, `update`
-as `.sh` + `.bat`, plus the `pre-commit` hook (bash). All take `--help`.
+`cmake/idi/tools/` (template-owned, updated): `help`, `lint`, `coverage`, `docs`, `update`
+as `.sh` + `.bat`, plus the `pre-commit` hook (bash) and `help.cmake` (the script behind `help.*`
+and `idi-help`). All take `--help`.
 `cmake/idi/.gitattributes` keeps `.bat` CRLF and `.sh` LF. Root `new_component.{sh,bat} <name>`
 (project-owned) wraps `-DNEW_COMPONENT_NAME`, refusing invalid names and existing folders.
 

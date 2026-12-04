@@ -68,7 +68,7 @@ idi_add_first_party_dependency(<name> <git_url> <git_tag> [DOWNLOAD_ONLY] [DEP_O
   de-duplicated case-insensitively across the whole build (cache list `IDICMAKE_DEP_NAME_LIST`).
 - Existing checkouts are inspected (tag/SHA/branch/dirty/behind), with git pointed at the clone's own `.git`:
   third-party is synced on mismatch; first-party only **warns** unless `IDI_SYNC_DEPENDENCIES` is true
-  (a cache entry once passed with `-D`, so turn it off again). A branch the configuration names, checked out,
+  (a cache BOOL, default OFF; once set ON it stays on, so turn it off again). A branch the configuration names, checked out,
   clean and behind its upstream, is fast-forwarded either way.
 - Sync (since 6.7.0) works on the existing clone with git: fetch from the configured URL (origin is re-pointed
   if it differs), check out the tag/SHA detached, or the branch fast-forward only, then submodules. It never
@@ -219,6 +219,30 @@ Theme: doxygen-awesome-css, pinned version + SHA256, downloaded by the `docs-the
 target at build time; `IDICMAKE_DOCS_THEME=OFF` for plain output. Also
 `IDICMAKE_DOCS_OUTPUT_DIR` (default `<build>/docs`), `IDICMAKE_DOCS_BRIEF`, `IDICMAKE_DOCS_INPUTS`.
 Wrapper: `cmake/idi/tools/docs.{sh,bat}`.
+
+## Settings list and help — `settings.cmake`, `idi_settings.cmake`, `tools/help.cmake`
+
+```cmake
+# cmake/idi/settings.cmake: data only, safe in script mode and when loaded by several framework copies
+idi_setting(<name> GROUP <group> KIND CACHE|PROJECT|VARIABLE|ACTION|ENV|READONLY [TYPE <type>] [DEFAULT <v>] DOC <text>)
+idi_setting_group(<id> <title>)
+idi_setting_internal(<name-or-glob>...)      # internal names the check accepts
+idi_help_entry(TARGET|TOOL <name> <doc>)    # build targets and tool scripts shown by the help
+# functions/idi_settings.cmake (configure time)
+idi_declare_setting(<name> [AS <variable>] [VALUE <default>])
+idi_help_setup()                              # called by idi_init()
+```
+- Entries are keyed by name; the first one recorded wins. `<P>_X` names a per-project option,
+  `X_<NAME>` a family of variables. A `;` inside `DOC`/`DEFAULT` is kept.
+- `idi_declare_setting` creates the cache entry of a `CACHE`/`PROJECT` setting with the list's type
+  (`LIST` → `STRING`), docstring and default (`VALUE` overrides it; `AS` names the real variable, e.g.
+  `idi_declare_setting(<P>_BUILD_TESTS AS ${IDICMAKE_PREFIX}_BUILD_TESTS VALUE 1)`). Never `FORCE`: an
+  existing entry keeps its value (a `-D` one gets type and docstring), and when a normal variable of that
+  name exists (a consumer's) no cache entry is made.
+- `idi_help_setup` adds the `idi-help` target (`cmake -DBUILD_DIR=<build> -P cmake/idi/tools/help.cmake`) in
+  top-level builds only, skipped if the name is taken, and prints one hint line.
+- A new user-facing variable needs an `idi_setting()` entry (and a mention in `build-install.md` or here);
+  an internal one an `idi_setting_internal()` name or glob. `cmake -P cmake/idi/tests/settings.cmake` checks this.
 
 ## Hooks — `misc.cmake`
 

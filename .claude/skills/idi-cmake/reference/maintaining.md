@@ -111,6 +111,9 @@ Coverage and docs: `cmake/idi/tools/coverage.sh`, `cmake/idi/tools/docs.sh` (exe
 
 Dependency function: `cmake -P cmake/idi/tests/local_dependencies.cmake` (local git repos, no network).
 
+Settings list: `cmake -P cmake/idi/tests/settings.cmake` (no compiler). Run it after adding or renaming any
+`IDI_*` / `IDICMAKE_*` variable, cache entry, build target or tool script. `cmake/idi/tools/help.sh` shows the result.
+
 Subproject test (no CI job yet, so run it by hand for anything touching configure, targets, options or
 dependencies):
 1. Copy the working tree as a git repository, with no root `build*` folders, `lib/*-party/*` or `.git`. Exclude
@@ -136,7 +139,13 @@ same commit as a framework change, update:
 - `reference/build-install.md` for options, generated headers, install rules;
 - `reference/layout.md` for hooks, template-component layout;
 - the ownership table in `SKILL.md` and the list above if updater-managed paths change;
+- `cmake/idi/settings.cmake` for any user-facing setting, action, build target or tool script: an
+  `idi_setting()` / `idi_help_entry()` entry (internal names: `idi_setting_internal()`). Declare cache entries
+  with `idi_declare_setting()` instead of `set(... CACHE ...)`/`option()`, so type, docstring and default live
+  in the list; never `FORCE` them, and keep unprefixed names out of a consumer's cache;
 - README.md.
+
+`cmake -P cmake/idi/tests/settings.cmake` checks the list against the code and the skill docs.
 
 Quick check that every public function is documented:
 ```sh
@@ -156,9 +165,15 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.7.0)
+## Known issues (as of framework 6.8.0)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 
-- The `.bat` wrappers in `cmake/idi/tools/` and `new_component.bat` have not been run on Windows
-  yet (written to mirror the `.sh` versions, which are tested on Linux).
+- The `.bat` wrappers in `cmake/idi/tools/` (except `help.bat`, run on Windows 11 with MSVC in 6.8.0) and
+  `new_component.bat` have not been run on Windows yet (written to mirror the `.sh` versions, which are tested
+  on Linux).
+- A plain CMake consumer that adds **two** IDI projects side by side (`add_subdirectory(a)` +
+  `add_subdirectory(b)`) fails to configure at the second project's Catch2: the dependency name is de-duplicated
+  build-wide, but the second project still calls `add_subdirectory` for it (6.6.0: its `lib/third-party/Catch2` was
+  never cloned; with the 6.7.0 sync code: `_deps/catch2` is already used). One IDI project under a plain consumer,
+  and any nesting under an IDI consumer, work.

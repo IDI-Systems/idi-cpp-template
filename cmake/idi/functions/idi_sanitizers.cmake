@@ -22,7 +22,7 @@
 
 include_guard(GLOBAL)
 
-set(IDICMAKE_SANITIZERS "" CACHE STRING "Sanitizers for every target: address, undefined, leak, thread (a list; empty = none)")
+idi_declare_setting(IDICMAKE_SANITIZERS)
 
 # Called by the framework from idi_init() before the dependencies and src/ are added, so the flags reach every target.
 macro(idi_sanitizers_setup)
