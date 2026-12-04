@@ -29,7 +29,7 @@ include_guard(GLOBAL)
 
 set_property(GLOBAL PROPERTY _IDICMAKE_DOCS_THEME_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../scripts/docs-theme.cmake")
 
-set(IDICMAKE_DOCS_THEME ON CACHE BOOL "Theme the docs target with doxygen-awesome-css (downloaded at docs build time)")
+idi_declare_setting(IDICMAKE_DOCS_THEME)
 
 # Pinned theme release. Update the version and hash together.
 set(_IDICMAKE_DOCS_THEME_VERSION "2.5.0")

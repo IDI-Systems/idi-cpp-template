@@ -5,6 +5,32 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.8.0
+
+- **Help:** `cmake/idi/tools/help.sh` / `help.bat` (or `cmake -P cmake/idi/tools/help.cmake`) lists every user-facing
+  setting and action by group (build type, per-project options, dependencies, lint, coverage, docs, sanitizers, update,
+  scaffolding, read-only), with its kind, type, default and description, then the build targets and tool scripts. No
+  configured project needed. `--build-dir <dir>` adds the values in that build's cache, for every IDI project in it
+  (nested ones included); words filter the list (`help.sh sync lint`). Top-level builds get an `idi-help` target that
+  does the same for their build folder (not created as a subproject, or when another project made one first), and
+  configure prints one line pointing to it.
+- **Settings list:** `cmake/idi/settings.cmake` is the one list behind the help. The framework takes the type,
+  docstring and default of its cache entries from it (`idi_declare_setting()`), with the same defaults as before and
+  never `FORCE`d. One difference: when a consumer sets a normal variable (e.g. `MYLIB_BUILD_TESTS`) before
+  `add_subdirectory`, the framework no longer adds a cache entry of that name next to it; the value used was and is
+  the consumer's.
+- **`IDI_SYNC_DEPENDENCIES`** is now a cache BOOL (default OFF) with a docstring, so `cmake -LAH`, ccmake and
+  cmake-gui show it. Its meaning is unchanged; once turned on it still stays on until set OFF.
+- **Tests:** `cmake -P cmake/idi/tests/settings.cmake` fails when the framework uses an `IDI_*` / `IDICMAKE_*` name
+  that is not in the list (or marked internal there), when a listed setting is missing from the idi-cmake skill's
+  docs, or when a tool script has no help entry. The template's CI runs it.
+
+### Manual steps
+
+None required. Optional: point to `cmake/idi/tools/help.sh` from the project's README. The template's CI files run
+the new check (`.gitlab-ci.yml` job `framework-tests`, GitHub job `lint`); projects that copied those jobs may add the
+same line.
+
 ## 6.6.0
 
 - **Dependencies:** `FETCHCONTENT_SOURCE_DIR_<NAME>` (CMake's own variable) now redirects a first-party or third-party

@@ -55,21 +55,21 @@ macro(idi_init)
         set("${IDICMAKE_PREFIX}_VERSION_PATCH" ${IDICMAKE_PROJECT_VERSION_PATCH})
         set("${IDICMAKE_PREFIX}_VERSION_FULL" "${IDICMAKE_PROJECT_VERSION_MAJOR}.${IDICMAKE_PROJECT_VERSION_MINOR}.${IDICMAKE_PROJECT_VERSION_PATCH}")
 
+        # Per-project cache options; types, docstrings and defaults come from cmake/idi/settings.cmake.
         if(IDICMAKE_IS_SUBDIRECTORY)
-            set("${IDICMAKE_PREFIX}_BUILD_DEMOS" 0 CACHE BOOL "Build demo applications if applicable.")
-            set("${IDICMAKE_PREFIX}_BUILD_TESTS" 0 CACHE BOOL "Build unit tests.")
-            set("${IDICMAKE_PREFIX}_BUILD_DOCS" 0 CACHE BOOL "Add the 'docs' target (Doxygen API documentation) when Doxygen is found.")
+            set(__idi_top_level_default 0)
         else()
-            set("${IDICMAKE_PREFIX}_BUILD_DEMOS" 1 CACHE BOOL "Build demo applications if applicable.")
-            set("${IDICMAKE_PREFIX}_BUILD_TESTS" 1 CACHE BOOL "Build unit tests.")
-            set("${IDICMAKE_PREFIX}_BUILD_DOCS" 1 CACHE BOOL "Add the 'docs' target (Doxygen API documentation) when Doxygen is found.")
+            set(__idi_top_level_default 1)
         endif()
-        set("${IDICMAKE_PREFIX}_USE_GIT_VERSIONING" 1 CACHE BOOL "Check git for version information related to hashes and branches.")
-        set("${IDICMAKE_PREFIX}_USE_BUILD_TIMESTAMPS" 0 CACHE BOOL "Set the current time for the build as build info. Disabled by default as it can increase build time during development.")
-        set("${IDICMAKE_PREFIX}_DO_TEMPLATE_COMPONENT_TEST" 0 CACHE BOOL "Generate unit test template component and build unit tests for template.")
-        set("${IDICMAKE_PREFIX}_FORCE_PIC" 0 CACHE BOOL "Force the use of Position Independent Code (PIC). This is useful if this library is a static library being included in a shared library.")
-        set("${IDICMAKE_PREFIX}_GENERATE_UMBRELLA_HEADER" 1 CACHE BOOL "Generate a single umbrella header that includes all public headers.")
-        set("${IDICMAKE_PREFIX}_CI_GIT_BRANCH_NAME" "" CACHE STRING "The branch name of the git repo. If not set it will be interogated from Git itself, but could result in a value of HEAD.")
+        foreach(__idi_option BUILD_DEMOS BUILD_TESTS BUILD_DOCS)
+            idi_declare_setting("<P>_${__idi_option}" AS "${IDICMAKE_PREFIX}_${__idi_option}" VALUE ${__idi_top_level_default})
+        endforeach()
+        foreach(__idi_option USE_GIT_VERSIONING USE_BUILD_TIMESTAMPS DO_TEMPLATE_COMPONENT_TEST FORCE_PIC
+                GENERATE_UMBRELLA_HEADER CI_GIT_BRANCH_NAME)
+            idi_declare_setting("<P>_${__idi_option}" AS "${IDICMAKE_PREFIX}_${__idi_option}")
+        endforeach()
+        unset(__idi_option)
+        unset(__idi_top_level_default)
 
         include(${PROJECT_SOURCE_DIR}/platform-compile-options.cmake)
 
@@ -158,5 +158,8 @@ macro(idi_init)
         include("${CMAKE_CURRENT_LIST_DIR}/lib/libraries.cmake")
 
         idi_cmake_hook(post-configure)
+
+        # Last, so a target of that name made by a hook or dependency is seen and kept.
+        idi_help_setup()
     endif()
 endmacro()

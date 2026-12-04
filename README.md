@@ -29,6 +29,9 @@ $ cmake --build .   # or generated build system command (make, Visual Studio etc
 
 **CMake IDI arguments:**
 
+_Every setting and action, with its default and description: `cmake/idi/tools/help.sh` (Windows: `help.bat`), or
+`cmake --build build --target idi-help` for the values of a configured build. The main ones:_
+
 _Use with `cmake .. -D<argument>=<value>`._
 
 _`<P>` is the upper-case project name (`IDICMAKE_PROJECT_NAME`), e.g. `TEMPLATE_PROJECT_BUILD_TESTS`._
@@ -41,6 +44,7 @@ _`<P>` is the upper-case project name (`IDICMAKE_PROJECT_NAME`), e.g. `TEMPLATE_
 - `NEW_COMPONENT_NAME` - Create new component (or use `./new_component.sh <name>`).
 - `CODE_COVERAGE` (default: `OFF`) - Coverage build, see [Code Coverage](#code-coverage).
 - `IDICMAKE_SANITIZERS` (default: empty) - Sanitizer build, see [Sanitizers](#sanitizers).
+- `IDI_SYNC_DEPENDENCIES` (default: `OFF`) - Bring first-party dependency clones in `lib/` to the configured ref (stays in the cache; turn it off again).
 - `FETCHCONTENT_SOURCE_DIR_<NAME>` - Use a local folder for a dependency instead of its git repository, see [lib/README.md](lib/README.md#local-paths).
 
 ### Tests
@@ -56,6 +60,7 @@ updated with it; each has a `.sh` (Linux/macOS) and a `.bat` (Windows) version, 
 
 | Script | Does |
 |---|---|
+| `cmake/idi/tools/help.sh` | List every setting, action, build target and tool (`--build-dir build` adds current values) |
 | `./new_component.sh <name>` | Create a new component in `src/<name>/` |
 | `cmake/idi/tools/lint.sh` | clang-format check + clang-tidy gate ([Linting](#linting)) |
 | `cmake/idi/tools/coverage.sh` | Coverage build, test run and HTML report ([Code Coverage](#code-coverage)) |

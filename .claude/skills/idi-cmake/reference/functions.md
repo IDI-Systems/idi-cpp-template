@@ -211,6 +211,30 @@ target at build time; `IDICMAKE_DOCS_THEME=OFF` for plain output. Also
 `IDICMAKE_DOCS_OUTPUT_DIR` (default `<build>/docs`), `IDICMAKE_DOCS_BRIEF`, `IDICMAKE_DOCS_INPUTS`.
 Wrapper: `cmake/idi/tools/docs.{sh,bat}`.
 
+## Settings list and help — `settings.cmake`, `idi_settings.cmake`, `tools/help.cmake`
+
+```cmake
+# cmake/idi/settings.cmake: data only, safe in script mode and when loaded by several framework copies
+idi_setting(<name> GROUP <group> KIND CACHE|PROJECT|VARIABLE|ACTION|ENV|READONLY [TYPE <type>] [DEFAULT <v>] DOC <text>)
+idi_setting_group(<id> <title>)
+idi_setting_internal(<name-or-glob>...)      # internal names the check accepts
+idi_help_entry(TARGET|TOOL <name> <doc>)    # build targets and tool scripts shown by the help
+# functions/idi_settings.cmake (configure time)
+idi_declare_setting(<name> [AS <variable>] [VALUE <default>])
+idi_help_setup()                              # called by idi_init()
+```
+- Entries are keyed by name; the first one recorded wins. `<P>_X` names a per-project option,
+  `X_<NAME>` a family of variables. A `;` inside `DOC`/`DEFAULT` is kept.
+- `idi_declare_setting` creates the cache entry of a `CACHE`/`PROJECT` setting with the list's type
+  (`LIST` → `STRING`), docstring and default (`VALUE` overrides it; `AS` names the real variable, e.g.
+  `idi_declare_setting(<P>_BUILD_TESTS AS ${IDICMAKE_PREFIX}_BUILD_TESTS VALUE 1)`). Never `FORCE`: an
+  existing entry keeps its value (a `-D` one gets type and docstring), and when a normal variable of that
+  name exists (a consumer's) no cache entry is made.
+- `idi_help_setup` adds the `idi-help` target (`cmake -DBUILD_DIR=<build> -P cmake/idi/tools/help.cmake`) in
+  top-level builds only, skipped if the name is taken, and prints one hint line.
+- A new user-facing variable needs an `idi_setting()` entry (and a mention in `build-install.md` or here);
+  an internal one an `idi_setting_internal()` name or glob. `cmake -P cmake/idi/tests/settings.cmake` checks this.
+
 ## Hooks — `misc.cmake`
 
 ```cmake
