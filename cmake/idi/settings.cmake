@@ -151,6 +151,10 @@ idi_setting(IDICMAKE_CLANG_TOOLS_VERSION GROUP lint KIND CACHE TYPE STRING DEFAU
     DOC "LLVM major version of clang-format/clang-tidy for the lint targets (empty = newest found).")
 idi_setting(IDICMAKE_LINT_DEMOS GROUP lint KIND CACHE TYPE BOOL DEFAULT OFF
     DOC "Also lint the demo/ folder (format and tidy targets, lint scripts).")
+idi_setting(IDICMAKE_LINT_BEAUTIFY_CHECK GROUP lint KIND CACHE TYPE BOOL DEFAULT OFF
+    DOC "Fail format-check, lint and the pre-commit hook when beautify (cmake/idi/tools/beautify.py) would add blank lines.")
+idi_setting(IDICMAKE_LINT_BEAUTIFY_MIN_SCORE GROUP lint KIND CACHE TYPE STRING DEFAULT "40"
+    DOC "beautify only changes functions whose density score (0-100) is at least this; 0 = every function.")
 idi_setting(IDICMAKE_LINT_DIRS GROUP lint KIND VARIABLE TYPE LIST DEFAULT "src"
     DOC "Project-relative folders to lint. Set in cmake-hooks/post-options.cmake.")
 idi_setting(IDICMAKE_LINT_EXCLUDES GROUP lint KIND VARIABLE TYPE LIST DEFAULT "*.out.*;src/base/*;src/unit_test_component/*"
@@ -167,6 +171,8 @@ idi_setting(IDICMAKE_RUN_CLANG_TIDY GROUP lint KIND CACHE TYPE FILEPATH
     DOC "run-clang-tidy found for the lint targets (runs clang-tidy in parallel).")
 idi_setting(IDI_LINT_BUILD_DIR GROUP lint KIND ENV TYPE PATH DEFAULT "build"
     DOC "Build folder the pre-commit hook (cmake/idi/tools/pre-commit) takes compile_commands.json and settings from.")
+idi_setting(IDI_BEAUTIFY_PYTHON GROUP lint KIND ENV TYPE FILEPATH
+    DOC "Python with beautify's packages (tree-sitter); checked before <build>/idi-beautify-venv and python3 on PATH.")
 
 # ------------------------------------------------------------------------------------------------
 idi_setting_group(coverage "Code coverage (GCC/Clang; cmake/idi/tools/coverage.sh)")
@@ -260,6 +266,9 @@ idi_help_entry(TARGET "format-check" "Check formatting; fails on any difference.
 idi_help_entry(TARGET "tidy" "clang-tidy with the gate checks; fails on any warning.")
 idi_help_entry(TARGET "tidy-report" "clang-tidy with every .clang-tidy check; report only, never fails.")
 idi_help_entry(TARGET "lint" "format-check + tidy.")
+idi_help_entry(TARGET "beautify" "One-off blank-line fix: clang-format, beautify (dense functions only), clang-format.")
+idi_help_entry(TARGET "beautify-report" "Density score per function, file and folder; JSON in <build>/beautify-report.json. Never fails.")
+idi_help_entry(TARGET "beautify-setup" "Install beautify's Python packages into <build>/idi-beautify-venv.")
 idi_help_entry(TARGET "install-git-hooks" "Install the lint pre-commit hook into .git/hooks.")
 idi_help_entry(TARGET "docs" "Doxygen API docs in <build>/docs/html (<P>_BUILD_DOCS on, Doxygen found).")
 idi_help_entry(TARGET "ccov-all" "CODE_COVERAGE=ON builds: run every test, HTML + XML coverage report.")
@@ -268,7 +277,7 @@ idi_help_entry(TARGET "ccov-clean" "CODE_COVERAGE=ON builds: reset the coverage 
 
 # Tool scripts (each has a .bat twin for Windows and --help).
 idi_help_entry(TOOL "cmake/idi/tools/help.sh" "This list; --build-dir DIR adds that build's values, words filter it.")
-idi_help_entry(TOOL "cmake/idi/tools/lint.sh" "clang-format check + clang-tidy gate (--fix --format-only reformats).")
+idi_help_entry(TOOL "cmake/idi/tools/lint.sh" "clang-format check + clang-tidy gate (--fix --format-only reformats; --beautify / --beautify-report for blank lines).")
 idi_help_entry(TOOL "cmake/idi/tools/coverage.sh" "Coverage build, test run and HTML report (--fail-under N).")
 idi_help_entry(TOOL "cmake/idi/tools/docs.sh" "Doxygen API docs (--open).")
 idi_help_entry(TOOL "cmake/idi/tools/update.sh" "Guided framework update (--check previews).")

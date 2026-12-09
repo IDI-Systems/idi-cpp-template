@@ -13,10 +13,10 @@
 set(IDICMAKE_CPP_FRAMEWORK_VERSION_MAJOR 6)
 
 # Minor increments on backwards compat updates!
-set(IDICMAKE_CPP_FRAMEWORK_VERSION_MINOR 8)
+set(IDICMAKE_CPP_FRAMEWORK_VERSION_MINOR 9)
 
 # Hot fixes, which should be rare in this case.
-set(IDICMAKE_CPP_FRAMEWORK_VERSION_HOTFIX 1)
+set(IDICMAKE_CPP_FRAMEWORK_VERSION_HOTFIX 0)
 
 # The following are version numbers for the ideally static CMakeList.txt files in the root
 # and src folders. If they are changed this SHALL induce a framework major version update

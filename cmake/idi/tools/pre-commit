@@ -6,14 +6,17 @@
 #
 # Licensed under a modified MIT License, see TEMPLATE_LICENSE for full license details
 #
-# idi-cmake pre-commit hook: clang-format check of the staged C/C++ files.
+# idi-cmake pre-commit hook: format check of the staged C/C++ files (clang-format; also beautify's blank lines when
+# IDICMAKE_LINT_BEAUTIFY_CHECK is ON).
 #
 # Install once per clone:   cmake --build build --target install-git-hooks
 # Skip for one commit:      git commit --no-verify
 #
 # Uses the lint settings (dirs, excludes, clang-format path) from build/idi-lint-config.cmake when that
 # exists (set IDI_LINT_BUILD_DIR to use another build directory), otherwise the framework defaults.
-# Set CLANG_FORMAT to pick a specific clang-format binary. Never blocks a commit when tools are missing.
+# Set CLANG_FORMAT to pick a specific clang-format binary. Never blocks a commit when tools are missing
+# (clang-format, or, with the beautify check on, Python with beautify's packages:
+# cmake --build build --target beautify-setup).
 #
 set -uo pipefail
 
@@ -46,9 +49,10 @@ else
 fi
 
 if ! OUTPUT="$(cmake "${ARGS[@]}" -P "$SCRIPT" 2>&1)"; then
-    echo "$OUTPUT" | grep -v -E "^CMake Error|^  clang-format check failed|^$" >&2
+    echo "$OUTPUT" | grep -v -E "^CMake Error|^  (clang-)?format check failed|^$" >&2
     echo "" >&2
-    echo "pre-commit: commit blocked by formatting. Fix with cmake/idi/tools/lint.sh --fix --format-only," >&2
+    echo "pre-commit: commit blocked by formatting. Fix with cmake/idi/tools/lint.sh --fix --format-only" >&2
+    echo "            (blank lines: cmake/idi/tools/lint.sh --beautify FILES)," >&2
     echo "            re-stage the files, or skip once with: git commit --no-verify" >&2
     exit 1
 fi
