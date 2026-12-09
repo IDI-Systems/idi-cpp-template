@@ -186,7 +186,8 @@ idi_lint_setup()   # called by idi_src(); defers target creation to the end of c
 ```
 Top-level builds only. Targets (each skipped if the name is already taken):
 `format`, `format-check`, `tidy` (gate checks + `-warnings-as-errors=*`), `tidy-report`
-(`.clang-tidy` Checks, never fails), `lint` (format-check + tidy), `install-git-hooks`.
+(`.clang-tidy` Checks, never fails), `lint` (format-check + tidy), `install-git-hooks`, `beautify` (one-off blank-line fix), `beautify-report` (density scores, never fails),
+`beautify-setup`.
 All run `cmake -DLINT_CONFIG=<build>/idi-lint-config.cmake -DMODE=<mode> [-DFILES=a;b] -P cmake/idi/scripts/lint.cmake`,
 as do the wrappers `cmake/idi/tools/lint.{sh,bat}` and the hook `cmake/idi/tools/pre-commit`.
 Files: globbed from `IDICMAKE_LINT_DIRS` (default `src`; `demo` is added when the cache
@@ -203,6 +204,24 @@ Since 6.5.0, `tidy`/`tidy-report` first run `clang-tidy --verify-config` on the 
 run finds no files although the lint dirs hold sources (stale `compile_commands.json`; hint when only
 `demo/` has sources). `tests/` folders carry a nested `.clang-tidy` (`InheritParentConfig: true`) that
 turns off `bugprone-unchecked-optional-access` and `readability-function-cognitive-complexity` for Catch2.
+`FILES` may hold folders: they stand for the lint-extension files under them.
+Beautify (`cmake/idi/tools/beautify.py`, tree-sitter) only inserts blank lines: before and after each
+`if`/`for`/`while`/`do`/`switch` (not first/last in a block, not right after a `case` label; a comment
+directly above moves with the statement) and after the declarations at the top of a function, lambda
+or Catch2 `TEST_CASE`/`SECTION` body. Each function body of 8+ code lines gets a density score 0-100
+(how many of those blank lines are missing, damped by the blank lines it already has); beautify only
+touches functions scoring ≥ `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` (cache, default 40, `0` = all; per run
+`-DBEAUTIFY_MIN_SCORE=N` or `lint.sh --min-score N`), so hand-grouped code is left alone. Modes:
+`beautify` = clang-format → beautify → clang-format on the changed files, meant to be run once on code
+that needs it; `beautify-report` = scores per function, file, folder and total, text on the console and
+JSON in `<build>/beautify-report.json` (`beautify.py --report` also takes `file:START-END` or `-` for a
+snippet on stdin). `IDICMAKE_LINT_BEAUTIFY_CHECK` (default OFF) adds `beautify.py --check` to
+`format-check`, `lint` and the pre-commit hook. Packages are pinned in
+`cmake/idi/tools/beautify-requirements.txt` (other versions warn); `beautify-setup` /
+`lint.sh --setup-beautify` installs them into `<build>/idi-beautify-venv`. Lookup: env
+`IDI_BEAUTIFY_PYTHON`, that venv, the venvs in `build-lint/` and `build/`, then `Python3_EXECUTABLE` and
+`python3` on PATH. Missing packages fail the beautify modes and the opt-in check (the pre-commit hook only
+warns).
 Silence a finding with `NOLINTNEXTLINE(<check>)` or `NOLINTBEGIN/END`, not a trailing `NOLINT`
 (clang-format can wrap it onto another line).
 

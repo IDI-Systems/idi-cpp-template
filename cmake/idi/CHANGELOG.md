@@ -5,6 +5,28 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.9.0
+
+- **Lint, beautify:** new `cmake/idi/tools/beautify.py` adds the blank lines clang-format has no rule for: before
+  and after each `if`/`for`/`while`/`do`/`switch` (not first or last in a block, not right after a `case` label)
+  and after the declarations at the top of a function, lambda or Catch2 `TEST_CASE`/`SECTION`. It only inserts
+  empty lines, and only in functions whose density score is at least `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` (default
+  40), so code a person grouped by hand is left alone. New targets: `beautify` (one-off fix: clang-format,
+  beautify, clang-format), `beautify-report` (scores per function, file and folder; JSON in
+  `<build>/beautify-report.json`; never fails) and `beautify-setup`; `lint.sh` / `lint.bat` gain `--beautify`,
+  `--beautify-report`, `--min-score N` and `--setup-beautify`. Beautify is not part of `format` or `format-check`;
+  `IDICMAKE_LINT_BEAUTIFY_CHECK=ON` adds it to `format-check`, `lint` and the pre-commit hook. It needs Python 3
+  with the tree-sitter packages pinned in `cmake/idi/tools/beautify-requirements.txt`; `beautify-setup` installs
+  them into `<build>/idi-beautify-venv` (or set `IDI_BEAUTIFY_PYTHON`).
+- **Claude skill:** `idi-cmake` now tells Claude to run `lint.sh --beautify` and then `lint.sh` on the C/C++ files
+  it changed, when it finishes a change and before committing.
+- **Lint:** files given to the lint modes and `lint.sh` may be folders.
+
+### Manual steps
+
+None. Optional: `cmake/idi/tools/lint.sh --setup-beautify --beautify-report` shows which code is dense; if it is
+worth it, run `lint.sh --beautify` once, review the diff and commit it.
+
 ## 6.8.1
 
 - **Fix, dependencies:** a plain CMake consumer that adds two IDI projects side by side (`add_subdirectory(a)`,

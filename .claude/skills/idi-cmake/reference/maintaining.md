@@ -167,7 +167,7 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.8.1)
+## Known issues (as of framework 6.9.0)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 

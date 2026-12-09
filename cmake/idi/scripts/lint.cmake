@@ -11,15 +11,22 @@
 #
 # Modes:
 #   format        clang-format -i on the files
-#   format-check  fail if any file is not formatted
+#   format-check  fail if any file is not formatted (and, with LINT_BEAUTIFY_CHECK ON, needs blank lines)
 #   tidy          clang-tidy gate checks, fail on any finding (also on a bad config or no files checked)
 #   tidy-report   clang-tidy with the .clang-tidy check list, report only
 #   lint          format-check + tidy
 #   install-hook  install the pre-commit hook (HOOK_SOURCE = path of cmake/idi/tools/pre-commit)
+#   beautify        one-off fix: clang-format -i, beautify (blank lines, only in functions scoring at least
+#                   BEAUTIFY_MIN_SCORE), then clang-format -i on the files beautify changed
+#   beautify-report score functions, files and folders (how much each looks like an unparagraphed wall of code);
+#                   text on the console, JSON in <build>/beautify-report.json; never fails
+#   beautify-setup  create LINT_BEAUTIFY_VENV and install cmake/idi/tools/beautify-requirements.txt into it
+#
+# BEAUTIFY_MIN_SCORE (-D) overrides LINT_BEAUTIFY_MIN_SCORE from the config (default 40; 0 = every function).
 #
 # Without LINT_CONFIG (pre-commit hook before any configure), pass -DLINT_SOURCE_DIR=<project root>;
 # defaults are used and only the format modes work. LINT_SOFT_MISSING_TOOLS=ON turns a missing
-# clang-format into a warning instead of an error. The CLANG_FORMAT / CLANG_TIDY environment
+# clang-format, or Python without the beautify packages, into a warning instead of an error. The CLANG_FORMAT / CLANG_TIDY environment
 # variables override the configured tools.
 #
 
@@ -60,6 +67,24 @@ if(NOT LINT_CLANG_FORMAT)
         set(LINT_CLANG_FORMAT "${_found_clang_format}")
     endif()
 endif()
+if(NOT DEFINED LINT_BEAUTIFY_CHECK)
+    set(LINT_BEAUTIFY_CHECK OFF)
+endif()
+if(NOT DEFINED LINT_BEAUTIFY_MIN_SCORE)
+    set(LINT_BEAUTIFY_MIN_SCORE 40)
+endif()
+if(DEFINED BEAUTIFY_MIN_SCORE AND NOT BEAUTIFY_MIN_SCORE STREQUAL "")
+    set(LINT_BEAUTIFY_MIN_SCORE "${BEAUTIFY_MIN_SCORE}")
+endif()
+if(NOT LINT_BEAUTIFY_MIN_SCORE MATCHES "^[0-9]+$" OR LINT_BEAUTIFY_MIN_SCORE GREATER 100)
+    message(FATAL_ERROR "[Lint] The beautify minimum score must be 0-100, not '${LINT_BEAUTIFY_MIN_SCORE}'")
+endif()
+if(NOT LINT_BEAUTIFY_VENV)
+    set(LINT_BEAUTIFY_VENV "${LINT_SOURCE_DIR}/build/idi-beautify-venv")
+endif()
+get_filename_component(_tools_dir "${CMAKE_CURRENT_LIST_DIR}/../tools" ABSOLUTE)
+set(_beautify_script "${_tools_dir}/beautify.py")
+set(_beautify_requirements "${_tools_dir}/beautify-requirements.txt")
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -148,10 +173,25 @@ function(_lint_all_files OUT_VAR)
     set(${OUT_VAR} "${_kept}" PARENT_SCOPE)
 endfunction()
 
-# Files passed with -DFILES=..., filtered the same way (missing files are dropped).
+# Files passed with -DFILES=..., filtered the same way (missing files are dropped). A folder stands for the files
+# with a lint extension under it.
 function(_lint_explicit_files OUT_VAR)
     set(_kept "")
+    set(_given "")
     foreach(_f IN LISTS FILES)
+        if(NOT IS_ABSOLUTE "${_f}")
+            set(_f "${LINT_SOURCE_DIR}/${_f}")
+        endif()
+        if(IS_DIRECTORY "${_f}")
+            foreach(_ext IN LISTS LINT_EXTENSIONS)
+                file(GLOB_RECURSE _found "${_f}/*.${_ext}")
+                list(APPEND _given ${_found})
+            endforeach()
+        else()
+            list(APPEND _given "${_f}")
+        endif()
+    endforeach()
+    foreach(_f IN LISTS _given)
         _lint_relative(_rel "${_f}")
         if(_rel AND EXISTS "${LINT_SOURCE_DIR}/${_rel}")
             _lint_accept(_ok "${_rel}")
@@ -279,6 +319,203 @@ function(_lint_format MODE)
         message(NOTICE "Fix with: cmake --build <build-dir> --target format   (or cmake/idi/tools/lint.sh --fix)")
         set(FORMAT_FAILED TRUE PARENT_SCOPE)
     endif()
+endfunction()
+
+# ---------------------------------------------------------------------------
+# beautify (blank lines; cmake/idi/tools/beautify.py)
+# ---------------------------------------------------------------------------
+# The Python of a venv folder, or "".
+function(_lint_venv_python OUT_VAR VENV)
+    set(${OUT_VAR} "" PARENT_SCOPE)
+    foreach(_candidate "${VENV}/bin/python" "${VENV}/Scripts/python.exe")
+        if(EXISTS "${_candidate}")
+            set(${OUT_VAR} "${_candidate}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+endfunction()
+
+# The first Python that has the beautify packages: $IDI_BEAUTIFY_PYTHON, the beautify-setup venv of this build folder,
+# then of build-lint/ and build/ (lint.sh and the pre-commit hook use those), then the configured Python, then
+# python3 / python on PATH. Sets OUT_VAR to "" when none does.
+function(_lint_beautify_python OUT_VAR)
+    set(${OUT_VAR} "" PARENT_SCOPE)
+    set(_candidates "")
+    if(DEFINED ENV{IDI_BEAUTIFY_PYTHON} AND NOT "$ENV{IDI_BEAUTIFY_PYTHON}" STREQUAL "")
+        list(APPEND _candidates "$ENV{IDI_BEAUTIFY_PYTHON}")
+    endif()
+    foreach(_venv "${LINT_BEAUTIFY_VENV}" "${LINT_SOURCE_DIR}/build-lint/idi-beautify-venv" "${LINT_SOURCE_DIR}/build/idi-beautify-venv")
+        _lint_venv_python(_venv_python "${_venv}")
+        list(APPEND _candidates ${_venv_python})
+    endforeach()
+    list(APPEND _candidates ${LINT_PYTHON})
+    find_program(_lint_python3 NAMES python3 python)
+    if(_lint_python3)
+        list(APPEND _candidates "${_lint_python3}")
+    endif()
+    list(REMOVE_DUPLICATES _candidates)
+    foreach(_python IN LISTS _candidates)
+        execute_process(COMMAND "${_python}" -c "import tree_sitter, tree_sitter_cpp"
+            RESULT_VARIABLE _rc OUTPUT_QUIET ERROR_QUIET)
+        if(_rc EQUAL 0)
+            set(${OUT_VAR} "${_python}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+endfunction()
+
+# Runs beautify. MODE fix rewrites the files (after clang-format) and clang-formats the ones it changed; check
+# reports the files that need blank lines; report scores the files. fix and check only touch functions scoring at
+# least LINT_BEAUTIFY_MIN_SCORE. Sets BEAUTIFY_FAILED in the caller (check only).
+function(_lint_beautify MODE)
+    set(BEAUTIFY_FAILED FALSE PARENT_SCOPE)
+    _lint_beautify_python(_python)
+    if(NOT _python)
+        set(_how "Install them with: cmake --build <build-dir> --target beautify-setup   (or lint.sh --setup-beautify, "
+            "or pip install -r cmake/idi/tools/beautify-requirements.txt).")
+        if(LINT_SOFT_MISSING_TOOLS)
+            message(WARNING "[Lint] No Python with the beautify packages (tree-sitter); skipping beautify. " ${_how})
+            return()
+        endif()
+        message(FATAL_ERROR "[Lint] No Python with the beautify packages (tree-sitter) was found. " ${_how})
+    endif()
+
+    _lint_target_files(_files)
+    list(LENGTH _files _count)
+    if(_count EQUAL 0)
+        message(NOTICE "=== beautify: no files ===")
+        return()
+    endif()
+
+    set(_gate "")
+    if(LINT_BEAUTIFY_MIN_SCORE GREATER 0)
+        set(_gate ", functions scoring >= ${LINT_BEAUTIFY_MIN_SCORE}")
+    endif()
+
+    if(MODE STREQUAL "report")
+        if(NOT LINT_BUILD_DIR)
+            message(FATAL_ERROR "[Lint] beautify-report needs a configured build: pass -DLINT_CONFIG=<build>/idi-lint-config.cmake")
+        endif()
+        # One run over every file, so the folder and total figures see them all; the list goes in a file to keep
+        # the command line short.
+        set(_list "${LINT_BUILD_DIR}/beautify-files.txt")
+        set(_json "${LINT_BUILD_DIR}/beautify-report.json")
+        list(JOIN _files "\n" _content)
+        file(WRITE "${_list}" "${_content}\n")
+        set(_threshold 40)
+        if(LINT_BEAUTIFY_MIN_SCORE GREATER 0)
+            set(_threshold ${LINT_BEAUTIFY_MIN_SCORE})
+        endif()
+        message(NOTICE "=== beautify: scoring ${_count} file(s) (${_python}) ===")
+        execute_process(
+            COMMAND "${_python}" -B "${_beautify_script}" --report --threshold ${_threshold} --json-out "${_json}"
+                --files-from "${_list}"
+            WORKING_DIRECTORY "${LINT_SOURCE_DIR}"
+            RESULT_VARIABLE _rc)
+        if(NOT _rc EQUAL 0)
+            message(FATAL_ERROR "[Lint] beautify report failed (see above)")
+        endif()
+        message(NOTICE "\nJSON report: ${_json}")
+        message(NOTICE "Fix the dense functions with: cmake --build <build-dir> --target beautify   (or cmake/idi/tools/lint.sh --beautify)")
+        return()
+    endif()
+
+    set(_args --min-score ${LINT_BEAUTIFY_MIN_SCORE})
+    if(MODE STREQUAL "fix")
+        message(NOTICE "=== beautify: adding blank lines to ${_count} file(s)${_gate} (${_python}) ===")
+    else()
+        message(NOTICE "=== beautify: checking blank lines in ${_count} file(s)${_gate} (${_python}) ===")
+        list(APPEND _args --check)
+    endif()
+
+    # Run in chunks to stay under command line length limits (Windows). Each reported file is on its own line.
+    set(_reported "")
+    set(_warnings "")
+    set(_chunk "")
+    set(_n 0)
+    list(APPEND _files "<end>")
+    foreach(_f IN LISTS _files)
+        if(NOT _f STREQUAL "<end>")
+            list(APPEND _chunk "${_f}")
+            math(EXPR _n "${_n} + 1")
+        endif()
+        if(_chunk AND (_n EQUAL 50 OR _f STREQUAL "<end>"))
+            execute_process(
+                COMMAND "${_python}" -B "${_beautify_script}" ${_args} ${_chunk}
+                WORKING_DIRECTORY "${LINT_SOURCE_DIR}"
+                RESULT_VARIABLE _rc
+                OUTPUT_VARIABLE _out
+                ERROR_VARIABLE _err)
+            if(NOT (_rc EQUAL 0 OR _rc EQUAL 1))
+                message(FATAL_ERROR "[Lint] beautify failed:\n${_err}${_out}")
+            endif()
+            string(REPLACE "\r" "" _out "${_out}")
+            string(REGEX MATCHALL "[^\n]+" _lines "${_out}")
+            list(APPEND _reported ${_lines})
+            string(APPEND _warnings "${_err}")
+            set(_chunk "")
+            set(_n 0)
+        endif()
+    endforeach()
+    if(_warnings)
+        # The same version warning comes from every chunk; show it once.
+        string(REPLACE "\r" "" _warnings "${_warnings}")
+        string(REGEX MATCHALL "[^\n]+" _warning_lines "${_warnings}")
+        list(REMOVE_DUPLICATES _warning_lines)
+        foreach(_line IN LISTS _warning_lines)
+            message(NOTICE "${_line}")
+        endforeach()
+    endif()
+
+    list(LENGTH _reported _reported_count)
+    if(MODE STREQUAL "fix")
+        if(_reported_count GREATER 0)
+            message(NOTICE "Added blank lines to ${_reported_count} file(s).")
+            # New blank lines can split groups that clang-format aligns; format the changed files again.
+            set(FILES "${_reported}")
+            _lint_format(format)
+        else()
+            message(NOTICE "Done: no file needed blank lines.")
+        endif()
+        return()
+    endif()
+
+    if(_reported_count EQUAL 0)
+        message(NOTICE "PASS - no file needs blank lines.")
+    else()
+        message(NOTICE "FAIL - ${_reported_count} file(s) need blank lines:")
+        foreach(_f IN LISTS _reported)
+            message(NOTICE "  ${_f}")
+        endforeach()
+        message(NOTICE "Fix with: cmake --build <build-dir> --target beautify   (or cmake/idi/tools/lint.sh --beautify)")
+        set(BEAUTIFY_FAILED TRUE PARENT_SCOPE)
+    endif()
+endfunction()
+
+# Creates LINT_BEAUTIFY_VENV and installs the pinned beautify packages into it.
+function(_lint_beautify_setup)
+    set(_python "${LINT_PYTHON}")
+    if(NOT _python)
+        find_program(_python NAMES python3 python)
+    endif()
+    if(NOT _python)
+        message(FATAL_ERROR "[Lint] Python 3 not found; install it to use beautify.")
+    endif()
+    _lint_venv_python(_venv_python "${LINT_BEAUTIFY_VENV}")
+    if(NOT _venv_python)
+        message(NOTICE "Creating ${LINT_BEAUTIFY_VENV}")
+        execute_process(COMMAND "${_python}" -m venv "${LINT_BEAUTIFY_VENV}" RESULT_VARIABLE _rc)
+        _lint_venv_python(_venv_python "${LINT_BEAUTIFY_VENV}")
+        if(NOT _rc EQUAL 0 OR NOT _venv_python)
+            message(FATAL_ERROR "[Lint] Could not create a venv with ${_python} (on Debian/Ubuntu: apt install python3-venv).")
+        endif()
+    endif()
+    execute_process(COMMAND "${_venv_python}" -m pip install --disable-pip-version-check -q -r "${_beautify_requirements}"
+        RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "[Lint] pip install -r ${_beautify_requirements} failed (see above).")
+    endif()
+    message(NOTICE "Beautify packages installed in ${LINT_BEAUTIFY_VENV}")
 endfunction()
 
 # ---------------------------------------------------------------------------
@@ -647,7 +884,7 @@ function(_lint_install_hook)
     file(MAKE_DIRECTORY "${_hooks}")
     file(WRITE "${_dest}" "#!/usr/bin/env bash
 # ${_marker} (installed by the install-git-hooks target; safe to delete)
-# Checks clang-format on staged C/C++ files. Skip once with: git commit --no-verify
+# Checks the format of staged C/C++ files. Skip once with: git commit --no-verify
 hook=\"$(git rev-parse --show-toplevel)/${_rel_hook}\"
 if [ -f \"$hook\" ]; then
     exec bash \"$hook\" \"$@\"
@@ -657,17 +894,31 @@ exit 0
 ")
     file(CHMOD "${_dest}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
     message(NOTICE "Installed pre-commit hook: ${_dest}")
-    message(NOTICE "It checks clang-format on staged files under: ${LINT_DIRS}")
+    message(NOTICE "It checks the format of staged files under: ${LINT_DIRS}")
 endfunction()
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-if(MODE STREQUAL "format" OR MODE STREQUAL "format-check")
-    _lint_format(${MODE})
-    if(FORMAT_FAILED)
+if(MODE STREQUAL "format")
+    _lint_format(format)
+elseif(MODE STREQUAL "format-check")
+    _lint_format(format-check)
+    if(LINT_BEAUTIFY_CHECK)
+        message(NOTICE "")
+        _lint_beautify(check)
+        if(FORMAT_FAILED OR BEAUTIFY_FAILED)
+            message(FATAL_ERROR "format check failed (clang-format: ${FORMAT_FAILED}, beautify: ${BEAUTIFY_FAILED})")
+        endif()
+    elseif(FORMAT_FAILED)
         message(FATAL_ERROR "clang-format check failed")
     endif()
+elseif(MODE STREQUAL "beautify")
+    _lint_format(format)
+    message(NOTICE "")
+    _lint_beautify(fix)
+elseif(MODE STREQUAL "beautify-report")
+    _lint_beautify(report)
 elseif(MODE STREQUAL "tidy" OR MODE STREQUAL "tidy-report")
     _lint_tidy(${MODE})
     if(TIDY_FAILED)
@@ -676,14 +927,21 @@ elseif(MODE STREQUAL "tidy" OR MODE STREQUAL "tidy-report")
 elseif(MODE STREQUAL "lint")
     _lint_format(format-check)
     message(NOTICE "")
+    set(BEAUTIFY_FAILED FALSE)
+    if(LINT_BEAUTIFY_CHECK)
+        _lint_beautify(check)
+        message(NOTICE "")
+    endif()
     _lint_tidy(tidy)
     message(NOTICE "")
-    if(FORMAT_FAILED OR TIDY_FAILED)
-        message(FATAL_ERROR "Lint failed (format: ${FORMAT_FAILED}, tidy: ${TIDY_FAILED})")
+    if(FORMAT_FAILED OR BEAUTIFY_FAILED OR TIDY_FAILED)
+        message(FATAL_ERROR "Lint failed (format: ${FORMAT_FAILED}, beautify: ${BEAUTIFY_FAILED}, tidy: ${TIDY_FAILED})")
     endif()
     message(NOTICE "All lint checks passed.")
 elseif(MODE STREQUAL "install-hook")
     _lint_install_hook()
+elseif(MODE STREQUAL "beautify-setup")
+    _lint_beautify_setup()
 else()
-    message(FATAL_ERROR "[Lint] Unknown MODE '${MODE}' (format, format-check, tidy, tidy-report, lint, install-hook)")
+    message(FATAL_ERROR "[Lint] Unknown MODE '${MODE}' (format, format-check, tidy, tidy-report, lint, install-hook, beautify, beautify-report, beautify-setup)")
 endif()

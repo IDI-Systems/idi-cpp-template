@@ -6,7 +6,7 @@
 #
 # Licensed under a modified MIT License, see TEMPLATE_LICENSE for full license details
 #
-# clang-format and clang-tidy checks for the project's own sources (src/; demo/ with --demos).
+# clang-format and clang-tidy checks (and the beautify blank-line fix and report) for the project's own sources (src/; demo/ with --demos).
 # Part of the IDI CMake framework (cmake/idi/tools); updated by the framework updater.
 #
 set -euo pipefail
@@ -21,8 +21,15 @@ Exit code 0 = clean, 1 = findings.
 
 Options:
   --fix                 Apply clang-format to the files instead of only checking
-  --format-only         Only run clang-format (no build needed)
+  --format-only         Only run the format check (no build needed)
   --tidy-only           Only run clang-tidy
+  --beautify            Only run the one-off blank-line fix: clang-format, beautify (functions scoring at least the
+                        minimum score), clang-format. Review the diff before committing.
+  --beautify-report     Only report how dense each function, file and folder is (never fails); JSON in
+                        <build-dir>/beautify-report.json
+  --min-score N         Minimum function score (0-100) for --beautify, the report's threshold and the beautify check
+                        (default: IDICMAKE_LINT_BEAUTIFY_MIN_SCORE, 40; 0 = every function)
+  --setup-beautify      Install beautify's Python packages into <build-dir>/idi-beautify-venv first
   --all-checks          Also report the full .clang-tidy check list (advisory, never fails)
   --demos               Also lint demo/ (default off; to make it permanent set
                         IDICMAKE_LINT_DEMOS ON in cmake-hooks/post-options.cmake)
@@ -35,6 +42,8 @@ Options:
 Examples:
   cmake/idi/tools/lint.sh                         # everything
   cmake/idi/tools/lint.sh --fix --format-only     # reformat all files
+  cmake/idi/tools/lint.sh --setup-beautify --beautify-report src/net   # how dense is src/net?
+  cmake/idi/tools/lint.sh --beautify src/net      # add blank lines to the dense functions in src/net
   cmake/idi/tools/lint.sh src/net/socket.cpp      # one file
   cmake/idi/tools/lint.sh --clang-version 21      # match CI's clang version
   cmake/idi/tools/lint.sh --tidy-only -- -DMYPROJ_BUILD_DEMOS=1
@@ -51,6 +60,9 @@ DO_TIDY=1
 ALL_CHECKS=0
 NO_BUILD=0
 DEMOS=OFF
+SETUP_BEAUTIFY=0
+BEAUTIFY_MODE=""
+MIN_SCORE=""
 CLANG_VERSION=""
 FILES=()
 EXTRA=()
@@ -65,11 +77,16 @@ while [[ $# -gt 0 ]]; do
         --build-dir) BUILD_DIR="$2"; shift 2 ;;
         --no-build) NO_BUILD=1; shift ;;
         --demos) DEMOS=ON; shift ;;
+        --setup-beautify) SETUP_BEAUTIFY=1; shift ;;
+        --beautify) BEAUTIFY_MODE=beautify; shift ;;
+        --beautify-report) BEAUTIFY_MODE=beautify-report; shift ;;
+        --min-score) MIN_SCORE="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         --) shift; EXTRA=("$@"); break ;;
         -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
         *)
-            # Make paths absolute so they work from any directory
+            # Make paths absolute so they work from any directory. Folders are allowed: the lint script lints the
+            # project files under them.
             if [[ -e "$1" ]]; then
                 FILES+=("$(cd "$(dirname "$1")" && pwd)/$(basename "$1")")
             else
@@ -103,6 +120,21 @@ cmake "${CONFIGURE_ARGS[@]}" "${EXTRA[@]+"${EXTRA[@]}"}" > "$LOG" 2>&1 || {
 }
 grep -F "[Lint]" "$LOG" || true
 
+if [[ $SETUP_BEAUTIFY -eq 1 ]]; then
+    echo "[lint] Installing beautify's Python packages"
+    cmake --build "$BUILD_DIR" --target beautify-setup || {
+        echo "ERROR: beautify setup failed (output above)" >&2
+        exit 2
+    }
+fi
+
+if [[ -n "$BEAUTIFY_MODE" ]]; then
+    # The beautify modes need no build.
+    DO_FORMAT=0
+    DO_TIDY=0
+    ALL_CHECKS=0
+fi
+
 if [[ $DO_TIDY -eq 1 && $NO_BUILD -eq 0 ]]; then
     echo "[lint] Building (so generated sources exist for clang-tidy)"
     cmake --build "$BUILD_DIR" --parallel > /dev/null || {
@@ -119,8 +151,14 @@ if [[ ${#FILES[@]} -gt 0 ]]; then
 fi
 
 run_mode() {
-    cmake "-DLINT_CONFIG=$CONFIG" "-DMODE=$1" "-DFILES=$FILE_LIST" -P "$SCRIPT"
+    cmake "-DLINT_CONFIG=$CONFIG" "-DMODE=$1" "-DFILES=$FILE_LIST" "-DBEAUTIFY_MIN_SCORE=$MIN_SCORE" -P "$SCRIPT"
 }
+
+if [[ -n "$BEAUTIFY_MODE" ]]; then
+    echo ""
+    run_mode "$BEAUTIFY_MODE"
+    exit $?
+fi
 
 FAILED=0
 echo ""

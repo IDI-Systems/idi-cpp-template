@@ -75,7 +75,8 @@ Settings outside the `<P>_` table:
   `IDICMAKE_PRIVATE_COMPILE_FEATURES` in `platform-compile-options.cmake`.
 - Dependencies: `IDI_SYNC_DEPENDENCIES` (cache BOOL, default OFF, declared since 6.8.0; it stays in the cache
   once on, so turn it off again), `FETCHCONTENT_SOURCE_DIR_<NAME>` (local dependency path).
-- Lint: `IDICMAKE_CLANG_TOOLS_VERSION`, `IDICMAKE_LINT_DEMOS` (cache); `IDICMAKE_LINT_DIRS`, `IDICMAKE_LINT_EXCLUDES`,
+- Lint: `IDICMAKE_CLANG_TOOLS_VERSION`, `IDICMAKE_LINT_DEMOS`, `IDICMAKE_LINT_BEAUTIFY_CHECK`,
+  `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` (cache); `IDICMAKE_LINT_DIRS`, `IDICMAKE_LINT_EXCLUDES`,
   `IDICMAKE_LINT_EXTENSIONS`, `IDICMAKE_LINT_TIDY_GATE_CHECKS` (hook variables); the tools found are cached as
   `IDICMAKE_CLANG_FORMAT_EXE`, `IDICMAKE_CLANG_TIDY_EXE`, `IDICMAKE_RUN_CLANG_TIDY`; the pre-commit hook reads
   the environment variable `IDI_LINT_BUILD_DIR` (default `build`).

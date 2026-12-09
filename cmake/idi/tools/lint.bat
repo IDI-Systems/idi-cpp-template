@@ -6,7 +6,7 @@ rem @copyright Copyright (c) 2026 International Development & Integration System
 rem
 rem Licensed under a modified MIT License, see TEMPLATE_LICENSE for full license details
 rem
-rem clang-format and clang-tidy checks for the project's own sources (Windows): src\, and demo\ with --demos.
+rem clang-format and clang-tidy checks (and the beautify blank-line fix and report) for the project's own sources (Windows): src\, and demo\ with --demos.
 rem Part of the IDI CMake framework (cmake/idi/tools). clang-tidy needs compile_commands.json,
 rem which only the Ninja / Makefile generators write: without Ninja only clang-format runs.
 rem
@@ -20,6 +20,9 @@ set "DO_TIDY=1"
 set "ALL_CHECKS=0"
 set "NO_BUILD=0"
 set "DEMOS=OFF"
+set "SETUP_BEAUTIFY=0"
+set "BEAUTIFY_MODE="
+set "MIN_SCORE="
 set "CLANG_VERSION="
 set "FILE_LIST="
 set "EXTRA="
@@ -35,6 +38,13 @@ if /I "%~1"=="--tidy-only" ( set "DO_FORMAT=0" & shift & goto parse )
 if /I "%~1"=="--all-checks" ( set "ALL_CHECKS=1" & shift & goto parse )
 if /I "%~1"=="--no-build" ( set "NO_BUILD=1" & shift & goto parse )
 if /I "%~1"=="--demos" ( set "DEMOS=ON" & shift & goto parse )
+if /I "%~1"=="--setup-beautify" ( set "SETUP_BEAUTIFY=1" & shift & goto parse )
+if /I "%~1"=="--beautify" ( set "BEAUTIFY_MODE=beautify" & shift & goto parse )
+if /I "%~1"=="--beautify-report" ( set "BEAUTIFY_MODE=beautify-report" & shift & goto parse )
+if /I "%~1"=="--min-score" (
+    set "MIN_SCORE=%~2"
+    shift & shift & goto parse
+)
 if /I "%~1"=="--clang-version" (
     set "CLANG_VERSION=%~2"
     shift & shift & goto parse
@@ -70,6 +80,12 @@ goto extra
 
 :parsed
 where cmake >nul 2>nul || ( echo ERROR: cmake not found on PATH & exit /b 2 )
+rem The beautify modes need no build.
+if defined BEAUTIFY_MODE (
+    set "DO_FORMAT=0"
+    set "DO_TIDY=0"
+    set "ALL_CHECKS=0"
+)
 
 set "GEN="
 if not exist "%BUILD_DIR%\CMakeCache.txt" (
@@ -94,6 +110,15 @@ if errorlevel 1 (
 )
 findstr /L /C:"[Lint]" "%BUILD_DIR%\lint-configure.log"
 
+if "%SETUP_BEAUTIFY%"=="1" (
+    echo [lint] Installing beautify's Python packages
+    cmake --build "%BUILD_DIR%" --target beautify-setup
+    if errorlevel 1 (
+        echo ERROR: beautify setup failed ^(output above^)
+        exit /b 2
+    )
+)
+
 if "%DO_TIDY%"=="1" if not exist "%BUILD_DIR%\compile_commands.json" (
     echo WARNING: %BUILD_DIR% has no compile_commands.json ^(not a Ninja build^); skipping clang-tidy.
     set "DO_TIDY=0"
@@ -112,11 +137,15 @@ set "SCRIPT=%ROOT%\cmake\idi\scripts\lint.cmake"
 set "CONFIG=%BUILD_DIR%\idi-lint-config.cmake"
 set "FAILED=0"
 echo.
+if defined BEAUTIFY_MODE (
+    cmake "-DLINT_CONFIG=%CONFIG%" -DMODE=%BEAUTIFY_MODE% "-DFILES=!FILE_LIST!" "-DBEAUTIFY_MIN_SCORE=%MIN_SCORE%" -P "%SCRIPT%"
+    exit /b !errorlevel!
+)
 if "%DO_FORMAT%"=="1" (
     if "%FIX%"=="1" (
         cmake "-DLINT_CONFIG=%CONFIG%" -DMODE=format "-DFILES=!FILE_LIST!" -P "%SCRIPT%" || set "FAILED=1"
     ) else (
-        cmake "-DLINT_CONFIG=%CONFIG%" -DMODE=format-check "-DFILES=!FILE_LIST!" -P "%SCRIPT%" || set "FAILED=1"
+        cmake "-DLINT_CONFIG=%CONFIG%" -DMODE=format-check "-DFILES=!FILE_LIST!" "-DBEAUTIFY_MIN_SCORE=%MIN_SCORE%" -P "%SCRIPT%" || set "FAILED=1"
     )
     echo.
 )
@@ -145,8 +174,15 @@ echo Exit code 0 = clean, 1 = findings.
 echo.
 echo Options:
 echo   --fix                 Apply clang-format to the files instead of only checking
-echo   --format-only         Only run clang-format
+echo   --format-only         Only run the format check
 echo   --tidy-only           Only run clang-tidy
+echo   --beautify            Only run the one-off blank-line fix: clang-format, beautify ^(functions scoring at least the
+echo                         minimum score^), clang-format. Review the diff before committing.
+echo   --beautify-report     Only report how dense each function, file and folder is ^(never fails^); JSON in
+echo                         ^<build-dir^>\beautify-report.json
+echo   --min-score N         Minimum function score ^(0-100^) for --beautify, the report and the beautify check
+echo                         ^(default: IDICMAKE_LINT_BEAUTIFY_MIN_SCORE, 40; 0 = every function^)
+echo   --setup-beautify      Install beautify's Python packages into ^<build-dir^>\idi-beautify-venv first
 echo   --all-checks          Also report the full .clang-tidy check list (advisory, never fails)
 echo   --demos               Also lint demo\ (default off; to make it permanent set
 echo                         IDICMAKE_LINT_DEMOS ON in cmake-hooks\post-options.cmake)

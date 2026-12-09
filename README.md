@@ -62,7 +62,7 @@ updated with it; each has a `.sh` (Linux/macOS) and a `.bat` (Windows) version, 
 |---|---|
 | `cmake/idi/tools/help.sh` | List every setting, action, build target and tool (`--build-dir build` adds current values) |
 | `./new_component.sh <name>` | Create a new component in `src/<name>/` |
-| `cmake/idi/tools/lint.sh` | clang-format check + clang-tidy gate ([Linting](#linting)) |
+| `cmake/idi/tools/lint.sh` | clang-format check + clang-tidy gate, beautify fix and report ([Linting](#linting)) |
 | `cmake/idi/tools/coverage.sh` | Coverage build, test run and HTML report ([Code Coverage](#code-coverage)) |
 | `cmake/idi/tools/docs.sh` | Doxygen API docs ([API Documentation](#api-documentation)) |
 | `cmake/idi/tools/update.sh` | Guided framework update ([Updating the Framework](#updating-the-framework)) |
@@ -215,6 +215,8 @@ $ cmake/idi/tools/lint.sh src/foo/foo.cpp      # only some files
 $ cmake/idi/tools/lint.sh --clang-version 21   # same tools as CI
 $ cmake/idi/tools/lint.sh --all-checks         # also report the full .clang-tidy list (advisory)
 $ cmake/idi/tools/lint.sh --demos              # also lint demo/
+$ cmake/idi/tools/lint.sh --setup-beautify --beautify-report src  # how dense is the code? (beautify)
+$ cmake/idi/tools/lint.sh --beautify src/foo   # add blank lines to the dense functions in src/foo
 ```
 
 The script configures and builds `build-lint/` (clang-tidy needs `compile_commands.json` and any generated sources). The same checks are available as targets in any configured build:
@@ -227,10 +229,15 @@ The script configures and builds `build-lint/` (clang-tidy needs `compile_comman
 | `tidy-report` | clang-tidy with the full `.clang-tidy` check list; report only |
 | `lint` | `format-check` + `tidy` |
 | `install-git-hooks` | Install a pre-commit hook that checks clang-format on staged files (skip once with `git commit --no-verify`) |
+| `beautify` | One-off blank-line fix: clang-format, beautify, clang-format (see below) |
+| `beautify-report` | Density score per function, file and folder; JSON in `<build>/beautify-report.json`; never fails |
+| `beautify-setup` | Install beautify's Python packages into `<build>/idi-beautify-venv` |
 
 The **gate** is a short list of checks that catch real bugs plus the naming rules from `.clang-tidy`. The broader `.clang-tidy` set (cppcoreguidelines, cert, modernize, the static analyzer, ...) is advisory. In the template's CI, `format-check` and `tidy` both fail the pipeline; a new project starts with no findings, so keep it that way. A project that adopts the gate with findings to clear can add `allow_failure: true` to its `tidy` job for a while.
 
 Before checking files, `tidy` and `tidy-report` run `clang-tidy --verify-config` on the root `.clang-tidy`, every `.clang-tidy` under the lint folders, and the gate list. clang-tidy otherwise ignores a glob that matches no check (for example `clang-analyzer-core-*`, where the analyzer names use a dot) or a misspelled option without a word.
+
+**Beautify** (`cmake/idi/tools/beautify.py`) adds the blank lines clang-format has no rule for: before and after each `if`/`for`/`while`/`do`/`switch` (not first or last in a block, not right after a `case` label) and after the declarations at the top of a function, lambda or Catch2 `TEST_CASE`/`SECTION`. It only inserts empty lines. Each function body of 8 or more code lines gets a density score from 0 (paragraphed) to 100 (a wall of code), and beautify only changes functions scoring at least `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` (40), so code someone grouped by hand is left alone. It is meant for code that needs it, typically AI-written code: run the report, then the fix once, and review the diff. The `idi-cmake` Claude skill tells Claude to run it on the files it changed. It needs Python 3 with the tree-sitter packages pinned in `cmake/idi/tools/beautify-requirements.txt` (`lint.sh --setup-beautify` or the `beautify-setup` target installs them). It is not part of `format-check` unless `IDICMAKE_LINT_BEAUTIFY_CHECK` is `ON`. A snippet or line range can be scored directly: `python cmake/idi/tools/beautify.py --report src/foo/foo.cpp:40-90` (or `-` for stdin).
 
 clang-tidy needs the Ninja or Makefile generator (Visual Studio generators do not write `compile_commands.json`); on Windows, run `lint.bat` from a Developer Command Prompt with Ninja installed.
 
@@ -243,6 +250,8 @@ Settings (in `cmake-hooks/post-options.cmake` or with `-D`):
 | `IDICMAKE_LINT_DEMOS` | `OFF` | Also lint `demo/` (set `ON` in a hook to make it permanent; `lint.sh --demos` for one run) |
 | `IDICMAKE_LINT_EXCLUDES` | `*.out.*;src/base/*;src/unit_test_component/*` | Project-relative globs to skip |
 | `IDICMAKE_LINT_TIDY_GATE_CHECKS` | see `cmake/idi/functions/idi_lint.cmake` | clang-tidy checks the `tidy` target enforces |
+| `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` | `40` | beautify only changes functions scoring at least this (0 = every function; `lint.sh --min-score N` for one run) |
+| `IDICMAKE_LINT_BEAUTIFY_CHECK` | `OFF` | Also fail `format-check`, `lint` and the pre-commit hook when beautify would add blank lines |
 
 ### Code Style
 

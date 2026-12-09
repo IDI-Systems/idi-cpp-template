@@ -5,15 +5,21 @@
 #
 # Licensed under a modified MIT License, see TEMPLATE_LICENSE for full license details
 #
-# Lint support: clang-format and clang-tidy targets for the project's own sources.
+# Lint support: clang-format, beautify and clang-tidy targets for the project's own sources.
 #
 # Targets (top-level builds only, each skipped if a target with that name already exists):
-#   format             - clang-format -i on every project file
-#   format-check       - fail if any project file is not clang-formatted
+#   format             - clang-format every project file
+#   format-check       - fail if any project file is not clang-formatted (or, with IDICMAKE_LINT_BEAUTIFY_CHECK ON,
+#                        needs blank lines)
 #   tidy               - clang-tidy with the gate checks (IDICMAKE_LINT_TIDY_GATE_CHECKS); fails on any warning
 #   tidy-report        - clang-tidy with the full .clang-tidy check list; report only, never fails
 #   lint               - format-check + tidy
-#   install-git-hooks  - install cmake/idi/tools/pre-commit (clang-format check of staged files)
+#   install-git-hooks  - install cmake/idi/tools/pre-commit (format check of staged files)
+#   beautify           - one-off fix: clang-format, beautify (blank lines in functions scoring at least
+#                        IDICMAKE_LINT_BEAUTIFY_MIN_SCORE), then clang-format again on the files it changed
+#   beautify-report    - score how dense (unparagraphed) each function, file and folder is; report only, never fails;
+#                        JSON in <build>/beautify-report.json
+#   beautify-setup     - create a Python venv in the build folder with the packages beautify needs
 #
 # Variables (set in cmake-hooks/post-options.cmake, or with -D):
 #   IDICMAKE_CLANG_TOOLS_VERSION     - LLVM major version to use (e.g. 21). Empty: newest installed.
@@ -22,6 +28,17 @@
 #   IDICMAKE_LINT_EXCLUDES           - project-relative globs to skip (default: *.out.*;src/base/*;src/unit_test_component/*)
 #   IDICMAKE_LINT_EXTENSIONS         - file extensions to lint
 #   IDICMAKE_LINT_TIDY_GATE_CHECKS   - clang-tidy checks enforced by 'tidy'
+#   IDICMAKE_LINT_BEAUTIFY_CHECK     - also fail format-check / lint / the pre-commit hook when beautify would add
+#                                      blank lines (cache option, default OFF)
+#   IDICMAKE_LINT_BEAUTIFY_MIN_SCORE - beautify only touches functions scoring at least this (0-100, default 40;
+#                                      0 = every function). Also the report's "dense" threshold.
+#
+# Beautify (cmake/idi/tools/beautify.py) adds the blank lines clang-format has no rule for: around control
+# statements and after the declarations at the top of a function. It is meant to be run once on code that needs it
+# (typically AI-written code), not on every commit: the score gate leaves hand-grouped code alone. It needs Python 3 with the packages pinned in
+# cmake/idi/tools/beautify-requirements.txt; the beautify-setup target installs them into
+# <build>/idi-beautify-venv. The lint script looks for a Python with the packages in $IDI_BEAUTIFY_PYTHON, that venv,
+# the venvs in build-lint/ and build/, then the Python found here and python3 on PATH.
 #
 # The actual work happens in cmake/idi/scripts/lint.cmake, which the targets and the
 # cmake/idi/tools/lint.{sh,bat} wrappers both run with the config file written here.
@@ -63,6 +80,8 @@ if(NOT DEFINED IDICMAKE_LINT_TIDY_GATE_CHECKS)
     )
 endif()
 idi_declare_setting(IDICMAKE_LINT_DEMOS)
+idi_declare_setting(IDICMAKE_LINT_BEAUTIFY_CHECK)
+idi_declare_setting(IDICMAKE_LINT_BEAUTIFY_MIN_SCORE)
 idi_declare_setting(IDICMAKE_CLANG_TOOLS_VERSION)
 
 # Top-level builds export compile_commands.json so clang-tidy (and editors) can use it.
@@ -150,13 +169,16 @@ function(_idicmake_create_lint_targets)
             NAMES run-clang-tidy-${_tidy_major} run-clang-tidy-${_tidy_major}.py run-clang-tidy run-clang-tidy.py
             HINTS "${_tidy_real_dir}" "${_tidy_dir}" "${_tidy_real_dir}/../share/clang"
             DOC "run-clang-tidy used by the lint targets")
-        find_package(Python3 COMPONENTS Interpreter QUIET)
     endif()
+    # Python runs run-clang-tidy and beautify
+    find_package(Python3 COMPONENTS Interpreter QUIET)
 
     message(STATUS "[Lint] clang-format:   ${IDICMAKE_CLANG_FORMAT_EXE} (${_format_major})")
     message(STATUS "[Lint] clang-tidy:     ${IDICMAKE_CLANG_TIDY_EXE} (${_tidy_major})")
     message(STATUS "[Lint] run-clang-tidy: ${IDICMAKE_RUN_CLANG_TIDY}")
     message(STATUS "[Lint] demos linted:   ${IDICMAKE_LINT_DEMOS} (IDICMAKE_LINT_DEMOS)")
+    message(STATUS "[Lint] beautify:       min score ${IDICMAKE_LINT_BEAUTIFY_MIN_SCORE} "
+        "(IDICMAKE_LINT_BEAUTIFY_MIN_SCORE), in format-check: ${IDICMAKE_LINT_BEAUTIFY_CHECK} (IDICMAKE_LINT_BEAUTIFY_CHECK)")
 
     get_property(_script GLOBAL PROPERTY _IDICMAKE_LINT_SCRIPT)
     get_property(_tools_dir GLOBAL PROPERTY _IDICMAKE_TOOLS_DIR)
@@ -177,7 +199,10 @@ function(_idicmake_create_lint_targets)
             "LINT_CLANG_TIDY;${IDICMAKE_CLANG_TIDY_EXE}"
             "LINT_CLANG_TIDY_MAJOR;${_tidy_major}"
             "LINT_RUN_CLANG_TIDY;${IDICMAKE_RUN_CLANG_TIDY}"
-            "LINT_PYTHON;${_python}")
+            "LINT_PYTHON;${_python}"
+            "LINT_BEAUTIFY_CHECK;${IDICMAKE_LINT_BEAUTIFY_CHECK}"
+            "LINT_BEAUTIFY_MIN_SCORE;${IDICMAKE_LINT_BEAUTIFY_MIN_SCORE}"
+            "LINT_BEAUTIFY_VENV;${CMAKE_BINARY_DIR}/idi-beautify-venv")
         list(GET _pair 0 _key)
         list(LENGTH _pair _len)
         set(_value "")
@@ -207,7 +232,7 @@ function(_idicmake_create_lint_targets)
 
     set(_run ${CMAKE_COMMAND} -DLINT_CONFIG=${_config})
 
-    foreach(_name format format-check tidy tidy-report lint install-git-hooks)
+    foreach(_name format format-check tidy tidy-report lint install-git-hooks beautify beautify-report beautify-setup)
         if(TARGET ${_name})
             message(STATUS "[Lint] A '${_name}' target already exists; the framework's '${_name}' target is not added "
                 "(use cmake/idi/tools/lint.sh instead).")
@@ -224,7 +249,7 @@ function(_idicmake_create_lint_targets)
         add_custom_target(format-check
             COMMAND ${_run} -DMODE=format-check -P "${_script}"
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM
-            COMMENT "Checking project sources with clang-format")
+            COMMENT "Checking the format of project sources")
     endif()
     if(NOT TARGET tidy)
         add_custom_target(tidy
@@ -242,7 +267,25 @@ function(_idicmake_create_lint_targets)
         add_custom_target(lint
             COMMAND ${_run} -DMODE=lint -P "${_script}"
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM
-            COMMENT "Running clang-format check and clang-tidy gate")
+            COMMENT "Running the format check and the clang-tidy gate")
+    endif()
+    if(NOT TARGET beautify)
+        add_custom_target(beautify
+            COMMAND ${_run} -DMODE=beautify -P "${_script}"
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM
+            COMMENT "Adding blank lines to dense functions (clang-format, beautify, clang-format)")
+    endif()
+    if(NOT TARGET beautify-report)
+        add_custom_target(beautify-report
+            COMMAND ${_run} -DMODE=beautify-report -P "${_script}"
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM
+            COMMENT "Scoring how dense the project's functions are (advisory)")
+    endif()
+    if(NOT TARGET beautify-setup)
+        add_custom_target(beautify-setup
+            COMMAND ${_run} -DMODE=beautify-setup -P "${_script}"
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM
+            COMMENT "Installing the Python packages beautify needs into ${CMAKE_BINARY_DIR}/idi-beautify-venv")
     endif()
     if(NOT TARGET install-git-hooks)
         add_custom_target(install-git-hooks

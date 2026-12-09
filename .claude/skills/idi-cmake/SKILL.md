@@ -1,6 +1,6 @@
 ---
 name: idi-cmake
-description: How the IDI C++ CMake template/framework (cmake/idi/, idi_* functions, IDICMAKE_* variables) works and how to work inside a project built on it. Use whenever editing CMakeLists.txt or *.cmake files in a project that has cmake/idi/idi-template.cmake; adding or changing a component, sources, headers, or public (shared-library) headers; adding a dependency (idi_add_first_party_dependency / idi_add_third_party_dependency); adding tests, demos, or coverage; running or configuring lint (clang-format/clang-tidy), coverage or Doxygen docs; changing build type (exe/static/shared), options, compile flags, or platform_config.h defines; installing or consuming the project from another project; updating the framework (DO_FRAMEWORK_UPDATE); starting a new project from the template; or changing the framework itself.
+description: How the IDI C++ CMake template/framework (cmake/idi/, idi_* functions, IDICMAKE_* variables) works and how to work inside a project built on it. Use whenever editing CMakeLists.txt or *.cmake files in a project that has cmake/idi/idi-template.cmake; adding or changing a component, sources, headers, or public (shared-library) headers; adding a dependency (idi_add_first_party_dependency / idi_add_third_party_dependency); adding tests, demos, or coverage; running or configuring lint (clang-format/clang-tidy), coverage or Doxygen docs; changing build type (exe/static/shared), options, compile flags, or platform_config.h defines; installing or consuming the project from another project; updating the framework (DO_FRAMEWORK_UPDATE); starting a new project from the template; or changing the framework itself. Also use it when you have finished changing C or C++ files in such a project, and before any commit that includes them: it says how to run beautify and lint on the files you touched.
 ---
 
 # IDI C++ CMake framework
@@ -65,6 +65,23 @@ Exception: when working **in the template repository itself** (the
 `idi-cpp-template` / `cmake-cpp` repo), template-owned files are the product —
 read `reference/maintaining.md` first.
 
+## When you finish changing C/C++ code — always
+
+Run these on every C or C++ file you created or changed (sources and headers), once your change is complete
+and again before any commit that includes those files. Pass the files or their folders; never the whole
+tree unless the user asked for that.
+
+1. `cmake/idi/tools/lint.sh --beautify <files>` — clang-format, then beautify (adds blank lines around
+   control statements and after a function's leading declarations, only in functions dense enough to score
+   ≥ 40), then clang-format again. If it stops because tree-sitter is missing, run it once with
+   `--setup-beautify` added; it installs the pinned packages into `build-lint/idi-beautify-venv`.
+2. Check `git diff` on those files: it should only add blank lines and clang-format changes. Keep them.
+3. `cmake/idi/tools/lint.sh <files>` — the format check and the clang-tidy gate. Fix what it reports (code,
+   not `NOLINT`, unless the finding is wrong), then repeat from step 1 if you changed code.
+
+Excluded files (`src/base/`, generated `*.out.*`, anything in `IDICMAKE_LINT_EXCLUDES`) are skipped
+automatically. Don't commit until step 3 passes, or tell the user what still fails and why.
+
 ## Common tasks
 
 Before writing any `idi_*` call, check the exact signature in
@@ -127,9 +144,13 @@ configure stops if none exists.
 Runs every ctest test; prints `Code Coverage: NN.NN%`.
 
 **Lint** — `cmake/idi/tools/lint.sh` (format check + clang-tidy gate; `--fix --format-only`
-reformats, `--clang-version N` pins tools, `--demos` adds `demo/` (off by default), files as
+reformats, `--clang-version N` pins tools, `--demos` adds `demo/` (off by default), files or folders as
 arguments limit the check), or the
-`format` / `format-check` / `tidy` / `tidy-report` / `lint` targets. Naming rules come from
+`format` / `format-check` / `tidy` / `tidy-report` / `lint` targets. **Beautify** adds the blank lines
+clang-format has no rule for (around control statements, after a function's leading declarations), only in
+functions dense enough to score ≥ 40: `lint.sh --setup-beautify --beautify-report [paths]` scores
+functions/files/folders, `lint.sh --beautify [paths]` is the one-off fix (review the diff); targets
+`beautify-report` / `beautify`. It is not part of `format-check` unless `IDICMAKE_LINT_BEAUTIFY_CHECK` is ON. Naming rules come from
 the project's `.clang-tidy`; dirs/excludes/gate checks from `IDICMAKE_LINT_*` (set in
 `cmake-hooks/post-options.cmake`). Code you write in a project should pass `lint.sh`.
 
