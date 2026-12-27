@@ -8,6 +8,10 @@ cmake --build build                         # --config Debug|Release for multi-c
 ctest --test-dir build -C Debug
 ```
 Outputs (top-level builds): executables/tests in `build/bin/`, libraries in `build/lib/`.
+With Makefiles or Ninja and no `CMAKE_BUILD_TYPE`, a top-level build uses `IDICMAKE_DEFAULT_BUILD_TYPE` (since 6.11.0;
+`Release`, or `Debug` with `IDICMAKE_SANITIZERS`). Set it in `platform-options.cmake`; empty leaves the type alone. A
+type that is already set wins, `CODE_COVERAGE` forces `Debug`, and as a subproject the parent decides. MSVC with
+Ninja stays `Debug` unless given a type: CMake sets that itself in `project()`.
 Requires CMake ≥ 3.26 and a C++20 compiler (GCC 11+, Clang 11+, MSVC 2019+).
 
 ## Platform config variables (`platform-config.cmake`)

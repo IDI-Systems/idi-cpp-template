@@ -43,6 +43,7 @@ if(NOT IDICMAKE_DID_UPDATE AND NOT IDICMAKE_TEMPLATE_LOADED)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_lint.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_git_hooks.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_sanitizers.cmake)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_build_type.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/idi/functions/idi_docs.cmake)
 
     set(IDICMAKE_TEMPLATE_LOADED true)

@@ -72,6 +72,9 @@ jobs:
     - name: Settings list check
       run: cmake -P cmake/idi/tests/settings.cmake
 
+    - name: Build type check
+      run: cmake -P cmake/idi/tests/build_type.cmake
+
     - name: Format check
       shell: bash
       run: cmake/idi/tools/lint.sh --format-only --clang-version 21 -- $CMAKE_ARGS

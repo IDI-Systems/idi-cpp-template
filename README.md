@@ -24,6 +24,7 @@ $ cmake --build .   # or generated build system command (make, Visual Studio etc
 
 **CMake arguments:**
 
+- [Linux] `$ cmake .. -DCMAKE_BUILD_TYPE=Debug` for Debug mode build (default: `Release`, see `IDICMAKE_DEFAULT_BUILD_TYPE`)
 - [Windows] `$ cmake .. -A x64` for 64-bit build (`-A Win32` for 32-bit build)
 - [Windows] `$ cmake --build . --config Release` for Release mode build (`Debug` for Debug mode build)
 
@@ -37,6 +38,7 @@ _Use with `cmake .. -D<argument>=<value>`._
 _`<P>` is the upper-case project name (`IDICMAKE_PROJECT_NAME`), e.g. `TEMPLATE_PROJECT_BUILD_TESTS`._
 
 - `IDICMAKE_PLATFORM_CONFIG` (default: `platform-config.cmake`) - Platform configuration file (only for top-level project; a relative path is tried against the current directory, then the build directory, then the source directory)
+- `IDICMAKE_DEFAULT_BUILD_TYPE` (default: `Release`, `Debug` with `IDICMAKE_SANITIZERS`) - Build type when `CMAKE_BUILD_TYPE` is not given (top-level project, single-config generators); set it in `platform-options.cmake`, empty to turn it off.
 - `<P>_BUILD_DEMOS` (default: `1`, `0` as a subproject) - Build demo applications if applicable.
 - `<P>_BUILD_TESTS` (default: `1`, `0` as a subproject) - Build unit tests. _(long)_
 - `<P>_BUILD_DOCS` (default: `1`, `0` as a subproject) - Add the `docs` target when Doxygen is found.

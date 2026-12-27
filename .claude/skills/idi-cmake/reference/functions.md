@@ -179,6 +179,15 @@ idi_sanitizers_setup()   # called by idi_init() before dependencies and src/ are
 `add_compile_options`/`add_link_options` at the root, so components, tests, demos and
 dependencies all get them. Use one build dir per set (`build-asan`, `build-tsan`).
 
+## Build type — `idi_build_type.cmake`
+
+```cmake
+idi_build_type_setup()   # called by idi_init() right after the pre-init hook
+```
+Sets `CMAKE_BUILD_TYPE` to `IDICMAKE_DEFAULT_BUILD_TYPE` (default `Release`, `Debug` with `IDICMAKE_SANITIZERS`;
+empty = off) when it has no value. Top-level builds with a single-config generator only. `IDICMAKE_SANITIZERS` set in
+`cmake-hooks/post-options.cmake` comes too late for the `Debug` default.
+
 ## Lint — `idi_lint.cmake`, `scripts/lint.cmake`
 
 ```cmake

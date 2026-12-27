@@ -25,6 +25,9 @@ macro(idi_init)
         set(IDICMAKE_IS_SUBDIRECTORY true)
     endif()
 
+    # Before the platform compile options, dependencies and components, so all of them see the same build type.
+    idi_build_type_setup()
+
     if(IDICMAKE_IS_SHARED AND (NOT IDICMAKE_IS_LIBRARY))
         message(FATAL_ERROR "IDICMAKE_IS_SHARED is set to TRUE but IDICMAKE_IS_LIBRARY is set to FALSE in platform configuration, please set IDICMAKE_IS_LIBRARY to true if you wish to build a shared library.")
     endif()

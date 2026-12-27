@@ -5,6 +5,21 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.11.0
+
+- **Build type:** top-level builds with a single-config generator (Makefiles, Ninja) and no `CMAKE_BUILD_TYPE` now
+  use `Release`, or `Debug` when `IDICMAKE_SANITIZERS` is set. Before, they were compiled without optimisation, or with
+  whatever type a dependency picked for the whole build (opus sets `Release`, unless `CFLAGS` is set). A type given in
+  any way still wins, `CODE_COVERAGE` still forces `Debug`, and subprojects and multi-config generators (Visual Studio)
+  are not affected. Neither is MSVC with Ninja, where CMake itself already defaults to `Debug`. New variable `IDICMAKE_DEFAULT_BUILD_TYPE` picks another default; empty turns this off.
+
+### Manual steps
+
+Builds that relied on having no build type now get `-O3 -DNDEBUG`: `assert()` is off, and GCC can report warnings it
+only finds when optimising (errors with `-Werror`). Pass `-DCMAKE_BUILD_TYPE=Debug` where that matters, such as a CI job
+that should run with assertions, or set `IDICMAKE_DEFAULT_BUILD_TYPE` in `platform-options.cmake`. Existing build
+folders without a type switch to the default on their next configure.
+
 ## 6.10.0
 
 - **Lint, git hooks:** a top-level configure now ends with a warning when the clone does not have the pre-commit hook
