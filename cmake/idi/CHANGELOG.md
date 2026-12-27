@@ -5,6 +5,21 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.10.0
+
+- **Lint, git hooks:** a top-level configure now ends with a warning when the clone does not have the pre-commit hook
+  (`cmake/idi/tools/pre-commit`, a clang-format check of the staged files), with the command that installs it
+  (`cmake --build <build> --target install-git-hooks`). CI runs the same check and may fail without it. No warning in
+  subprojects, on CI (`CI` or `JENKINS_URL` set), outside a git repository, or when a hook of your own calls
+  `cmake/idi/tools/pre-commit`. Turn it off with `IDICMAKE_WARN_GIT_HOOKS=OFF`.
+- **Fix, lint:** `install-git-hooks` puts the hook where git looks for it when `core.hooksPath` is relative and the
+  project is in a subfolder of the repository, and leaves a hook of your own that calls
+  `cmake/idi/tools/pre-commit` as it is instead of failing.
+
+### Manual steps
+
+None in the project. Each developer runs the `install-git-hooks` target once per clone.
+
 ## 6.9.0
 
 - **Lint, beautify:** new `cmake/idi/tools/beautify.py` adds the blank lines clang-format has no rule for: before

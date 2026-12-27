@@ -155,6 +155,8 @@ idi_setting(IDICMAKE_LINT_BEAUTIFY_CHECK GROUP lint KIND CACHE TYPE BOOL DEFAULT
     DOC "Fail format-check, lint and the pre-commit hook when beautify (cmake/idi/tools/beautify.py) would add blank lines.")
 idi_setting(IDICMAKE_LINT_BEAUTIFY_MIN_SCORE GROUP lint KIND CACHE TYPE STRING DEFAULT "40"
     DOC "beautify only changes functions whose density score (0-100) is at least this; 0 = every function.")
+idi_setting(IDICMAKE_WARN_GIT_HOOKS GROUP lint KIND CACHE TYPE BOOL DEFAULT ON
+    DOC "Warn at the end of configuration when the pre-commit hook (install-git-hooks target) is not installed in this clone.")
 idi_setting(IDICMAKE_LINT_DIRS GROUP lint KIND VARIABLE TYPE LIST DEFAULT "src"
     DOC "Project-relative folders to lint. Set in cmake-hooks/post-options.cmake.")
 idi_setting(IDICMAKE_LINT_EXCLUDES GROUP lint KIND VARIABLE TYPE LIST DEFAULT "*.out.*;src/base/*;src/unit_test_component/*"

@@ -851,39 +851,31 @@ function(_lint_install_hook)
     if(NOT HOOK_SOURCE OR NOT EXISTS "${HOOK_SOURCE}")
         message(FATAL_ERROR "[Lint] Hook script not found: ${HOOK_SOURCE}")
     endif()
-    find_program(_git git)
-    if(NOT _git)
+    include("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/git-hooks.cmake")
+    _idicmake_find_pre_commit_hook("${LINT_SOURCE_DIR}" _state _dest _top)
+    if(_state STREQUAL "NO_GIT")
         message(FATAL_ERROR "[Lint] git not found")
-    endif()
-    execute_process(COMMAND "${_git}" rev-parse --show-toplevel
-        WORKING_DIRECTORY "${LINT_SOURCE_DIR}" RESULT_VARIABLE _rc OUTPUT_VARIABLE _top OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(NOT _rc EQUAL 0)
+    elseif(_state STREQUAL "NO_REPO")
         message(FATAL_ERROR "[Lint] ${LINT_SOURCE_DIR} is not in a git repository")
-    endif()
-    execute_process(COMMAND "${_git}" rev-parse --git-path hooks
-        WORKING_DIRECTORY "${LINT_SOURCE_DIR}" OUTPUT_VARIABLE _hooks OUTPUT_STRIP_TRAILING_WHITESPACE)
-    file(TO_CMAKE_PATH "${_top}" _top)
-    file(TO_CMAKE_PATH "${_hooks}" _hooks)
-    if(NOT IS_ABSOLUTE "${_hooks}")
-        set(_hooks "${LINT_SOURCE_DIR}/${_hooks}")
-    endif()
-    set(_dest "${_hooks}/pre-commit")
-    set(_marker "idi-cmake pre-commit hook")
-
-    if(EXISTS "${_dest}")
+    elseif(_state STREQUAL "FOREIGN")
+        message(FATAL_ERROR "[Lint] ${_dest} already exists and was not installed by this target. "
+            "Remove it, or call cmake/idi/tools/pre-commit from it yourself.")
+    elseif(_state STREQUAL "INSTALLED")
+        # Rewrite only the installer's own file, not a project hook that calls the framework's.
         file(READ "${_dest}" _existing)
-        string(FIND "${_existing}" "${_marker}" _pos)
+        string(FIND "${_existing}" "${_IDICMAKE_HOOK_MARKER} (installed by" _pos)
         if(_pos EQUAL -1)
-            message(FATAL_ERROR "[Lint] ${_dest} already exists and was not installed by this target. "
-                "Remove it, or call cmake/idi/tools/pre-commit from it yourself.")
+            message(NOTICE "${_dest} already runs cmake/idi/tools/pre-commit, nothing to install.")
+            return()
         endif()
     endif()
+    get_filename_component(_hooks "${_dest}" DIRECTORY)
 
     # A small shim that runs the hook from the repository, so framework updates reach it.
     file(RELATIVE_PATH _rel_hook "${_top}" "${HOOK_SOURCE}")
     file(MAKE_DIRECTORY "${_hooks}")
     file(WRITE "${_dest}" "#!/usr/bin/env bash
-# ${_marker} (installed by the install-git-hooks target; safe to delete)
+# ${_IDICMAKE_HOOK_MARKER} (installed by the install-git-hooks target; safe to delete)
 # Checks the format of staged C/C++ files. Skip once with: git commit --no-verify
 hook=\"$(git rev-parse --show-toplevel)/${_rel_hook}\"
 if [ -f \"$hook\" ]; then
