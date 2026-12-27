@@ -161,5 +161,8 @@ macro(idi_init)
 
         # Last, so a target of that name made by a hook or dependency is seen and kept.
         idi_help_setup()
+
+        # After every other deferred call, so its warning ends the configure output.
+        idi_git_hooks_setup()
     endif()
 endmacro()

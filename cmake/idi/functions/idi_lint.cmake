@@ -292,5 +292,6 @@ function(_idicmake_create_lint_targets)
             COMMAND ${_run} -DMODE=install-hook "-DHOOK_SOURCE=${_tools_dir}/pre-commit" -P "${_script}"
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} VERBATIM
             COMMENT "Installing the IDI pre-commit hook")
+        set_property(GLOBAL PROPERTY _IDICMAKE_HAS_HOOK_TARGET TRUE)
     endif()
 endfunction()

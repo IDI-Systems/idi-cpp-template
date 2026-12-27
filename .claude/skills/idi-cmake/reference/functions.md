@@ -222,6 +222,12 @@ snippet on stdin). `IDICMAKE_LINT_BEAUTIFY_CHECK` (default OFF) adds `beautify.p
 `IDI_BEAUTIFY_PYTHON`, that venv, the venvs in `build-lint/` and `build/`, then `Python3_EXECUTABLE` and
 `python3` on PATH. Missing packages fail the beautify modes and the opt-in check (the pre-commit hook only
 warns).
+Pre-commit hook (`idi_git_hooks.cmake`, `scripts/git-hooks.cmake`): `idi_git_hooks_setup()`, called last in
+`idi_init()`, defers a check that warns at the end of a top-level configure when the clone's `pre-commit` hook
+(worktrees and `core.hooksPath` included) neither is the installed one nor calls `cmake/idi/tools/pre-commit`.
+Silent on CI (`CI`, `JENKINS_URL`), outside a git repository, when the project has its own
+`install-git-hooks` target, or with `IDICMAKE_WARN_GIT_HOOKS=OFF` (cache, default ON). Installing is
+the developer's choice: don't install the hook or turn the warning off unless asked.
 Silence a finding with `NOLINTNEXTLINE(<check>)` or `NOLINTBEGIN/END`, not a trailing `NOLINT`
 (clang-format can wrap it onto another line).
 

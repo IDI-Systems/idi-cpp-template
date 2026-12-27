@@ -228,10 +228,18 @@ The script configures and builds `build-lint/` (clang-tidy needs `compile_comman
 | `tidy` | clang-tidy with the **gate checks**; fails on any finding, on a bad clang-tidy config, or when it finds no files to check |
 | `tidy-report` | clang-tidy with the full `.clang-tidy` check list; report only |
 | `lint` | `format-check` + `tidy` |
-| `install-git-hooks` | Install a pre-commit hook that checks clang-format on staged files (skip once with `git commit --no-verify`) |
+| `install-git-hooks` | Install a pre-commit hook that checks clang-format on staged files (skip once with `git commit --no-verify`). Run it once per clone |
 | `beautify` | One-off blank-line fix: clang-format, beautify, clang-format (see below) |
 | `beautify-report` | Density score per function, file and folder; JSON in `<build>/beautify-report.json`; never fails |
 | `beautify-setup` | Install beautify's Python packages into `<build>/idi-beautify-venv` |
+
+Git does not install hooks when a repository is cloned, so every developer installs the hook once per clone:
+
+```sh
+cmake --build build --target install-git-hooks
+```
+
+Until then, each configure ends with a warning, because CI runs the same format check (plus `tidy`) and may fail if the local checks do not pass. The hook leaves clang-tidy out because it needs a build; run `cmake/idi/tools/lint.sh` before pushing for the full set. If you already have a pre-commit hook, call `cmake/idi/tools/pre-commit` from it. There is no warning in subprojects, on CI or outside a git repository; `-DIDICMAKE_WARN_GIT_HOOKS=OFF` turns it off.
 
 The **gate** is a short list of checks that catch real bugs plus the naming rules from `.clang-tidy`. The broader `.clang-tidy` set (cppcoreguidelines, cert, modernize, the static analyzer, ...) is advisory. In the template's CI, `format-check` and `tidy` both fail the pipeline; a new project starts with no findings, so keep it that way. A project that adopts the gate with findings to clear can add `allow_failure: true` to its `tidy` job for a while.
 
@@ -251,6 +259,7 @@ Settings (in `cmake-hooks/post-options.cmake` or with `-D`):
 | `IDICMAKE_LINT_EXCLUDES` | `*.out.*;src/base/*;src/unit_test_component/*` | Project-relative globs to skip |
 | `IDICMAKE_LINT_TIDY_GATE_CHECKS` | see `cmake/idi/functions/idi_lint.cmake` | clang-tidy checks the `tidy` target enforces |
 | `IDICMAKE_LINT_BEAUTIFY_MIN_SCORE` | `40` | beautify only changes functions scoring at least this (0 = every function; `lint.sh --min-score N` for one run) |
+| `IDICMAKE_WARN_GIT_HOOKS` | `ON` | Warn at the end of configuration when the pre-commit hook is not installed |
 | `IDICMAKE_LINT_BEAUTIFY_CHECK` | `OFF` | Also fail `format-check`, `lint` and the pre-commit hook when beautify would add blank lines |
 
 ### Code Style
