@@ -111,6 +111,8 @@ Coverage and docs: `cmake/idi/tools/coverage.sh`, `cmake/idi/tools/docs.sh` (exe
 
 Dependency function: `cmake -P cmake/idi/tests/local_dependencies.cmake` (local git repos, no network).
 
+Default build type: `cmake -P cmake/idi/tests/build_type.cmake` (no compiler, no network).
+
 Settings list: `cmake -P cmake/idi/tests/settings.cmake` (no compiler). Run it after adding or renaming any
 `IDI_*` / `IDICMAKE_*` variable, cache entry, build target or tool script. `cmake/idi/tools/help.sh` shows the result.
 
@@ -167,7 +169,7 @@ grep -rhoE "^(function|macro)\((idi_[a-z_]+|target_code_coverage|add_code_covera
   `CMakeLists.txt`) cannot see variables set inside `idi_component_setup` (a function). Pass the
   component name instead, or set the variable in the `idi_component*` macro.
 
-## Known issues (as of framework 6.10.0)
+## Known issues (as of framework 6.11.0)
 
 Add framework bugs found while working here, and remove them in the commit that fixes them.
 

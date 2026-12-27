@@ -98,6 +98,7 @@ framework-tests:
   script:
     - cmake -P cmake/idi/tests/local_dependencies.cmake
     - cmake -P cmake/idi/tests/settings.cmake
+    - cmake -P cmake/idi/tests/build_type.cmake
   interruptible: true
 
 # Tests under AddressSanitizer + UndefinedBehaviorSanitizer (leaks included). Add a job with

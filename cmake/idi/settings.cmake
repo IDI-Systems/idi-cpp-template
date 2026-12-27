@@ -89,6 +89,8 @@ idi_setting_group(build "Build type and platform (platform-config*.cmake, versio
 
 idi_setting(IDICMAKE_PLATFORM_CONFIG GROUP build KIND CACHE TYPE FILEPATH DEFAULT "platform-config.cmake"
     DOC "Platform config file to load instead of platform-config.cmake (top-level project only; not kept in the cache). A relative path is tried against the current directory, the build directory, then the source directory. The template ships platform-config.{exe,static,shared}.cmake.")
+idi_setting(IDICMAKE_DEFAULT_BUILD_TYPE GROUP build KIND VARIABLE TYPE STRING DEFAULT "Release (Debug with IDICMAKE_SANITIZERS)"
+    DOC "CMAKE_BUILD_TYPE to use when none is given (top-level builds with a single-config generator only). Set in platform-options.cmake; empty = leave CMAKE_BUILD_TYPE alone.")
 idi_setting(IDICMAKE_PROJECT_NAME GROUP build KIND VARIABLE TYPE STRING
     DOC "Project name, set in platform-config.cmake: the target name, header folder and <P> option prefix.")
 idi_setting(IDICMAKE_VENDOR_NAMESPACE GROUP build KIND VARIABLE TYPE STRING
