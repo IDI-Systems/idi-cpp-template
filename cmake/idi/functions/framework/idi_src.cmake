@@ -113,8 +113,12 @@ macro(idi_src)
             # link against this to verify they do not depend on internal
             # headers from non-public components.
             add_library("${IDICMAKE_PROJECT_NAME}_public" INTERFACE)
+            # Link the library file, not the target: the target's link interface also carries the
+            # static core, which would put a second copy of the library in every consumer (and is
+            # a duplicate symbol error with dllimport on Windows).
             target_link_libraries("${IDICMAKE_PROJECT_NAME}_public" INTERFACE
-                "$<LINK_ONLY:${IDICMAKE_PROJECT_NAME}>")
+                "$<TARGET_LINKER_FILE:${IDICMAKE_PROJECT_NAME}>")
+            add_dependencies("${IDICMAKE_PROJECT_NAME}_public" "${IDICMAKE_PROJECT_NAME}")
             get_property(_pub_inc_dirs GLOBAL PROPERTY IDICMAKE_PUBLIC_INCLUDE_DIRS)
             foreach(_dir IN LISTS _pub_inc_dirs)
                 target_include_directories("${IDICMAKE_PROJECT_NAME}_public" INTERFACE "${_dir}")
