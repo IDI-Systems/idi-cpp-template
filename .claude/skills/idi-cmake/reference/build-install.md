@@ -162,8 +162,9 @@ only public headers — preferred for consumers), or individual `<proj>_<compone
 object libraries.
 
 **Contracts of a run-time loaded shared library (plugins).** `<proj>_public`
-links the shared library (`$<LINK_ONLY:<proj>>`), so it is wrong for a host or
-another plugin that must not link a plugin the loader opens at run time. Such a
+links the shared library (its file only, not the static core or its
+dependencies), so it is wrong for a host or another plugin that must not link a
+plugin the loader opens at run time. Such a
 project publishes its C++ contract headers (port definitions, interface
 contracts, type ids, schemas) in a `HEADER_ONLY` component named `contracts`;
 consumers link `<proj>_contracts`, an `INTERFACE` target that carries only

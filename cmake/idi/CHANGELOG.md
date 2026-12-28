@@ -5,6 +5,18 @@ Framework versions only (not the project's own version). The update tool
 version and the incoming one. Each release lists what changed and, under
 **Manual steps**, anything a project has to change by hand in files the updater does not own.
 
+## 6.11.1
+
+- **Fix, shared libraries:** `<proj>_public` links only the shared library (its import library on Windows). It also
+  passed on the static core and everything that links to, so each consumer got its own second copy of the library, and
+  since 6.5.0 (`dllimport`) MSVC stopped with `LNK2005` / `LNK1169` duplicate symbols when a consumer or an
+  `idi_demo_public()` demo called the exported API.
+
+### Manual steps
+
+None for most projects. A target that links `<proj>_public` and also uses one of the project's dependencies directly
+has to link that dependency itself now.
+
 ## 6.11.0
 
 - **Build type:** top-level builds with a single-config generator (Makefiles, Ninja) and no `CMAKE_BUILD_TYPE` now
